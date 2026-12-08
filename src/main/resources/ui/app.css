@@ -1,0 +1,31 @@
+.root {
+    -fx-font-family: "System"; -fx-font-size: 13px;
+    -fx-base: #f0f3f4; -fx-background: #f5f7f8; -fx-control-inner-background: #ffffff;
+    -fx-accent: #008b80; -fx-focus-color: #24ac9c; -fx-faint-focus-color: transparent;
+    -surface: #ffffff; -stroke: #cbd3d7; -muted: #53626b;
+}
+.root.dark {
+    -fx-base: #292e34; -fx-background: #111518; -fx-control-inner-background: #202429;
+    -fx-text-background-color: #f3f6f7; -surface: #202429; -stroke: #40464c; -muted: #b6bfc6;
+}
+.toolbar, .section-head, .footer { -fx-padding: 12 16; }
+.toolbar { -fx-background-color: -surface; -fx-border-color: transparent transparent -stroke transparent; }
+.brand { -fx-font-weight: bold; -fx-font-size: 22px; }
+.heading { -fx-font-size: 19px; -fx-font-weight: bold; }
+.section { -fx-background-color: -surface; -fx-background-radius: 12; -fx-border-color: -stroke; -fx-border-radius: 12; }
+.section-head { -fx-border-color: transparent transparent -stroke transparent; }
+.button,.combo-box,.choice-box { -fx-background-radius: 7; -fx-cursor: hand; }
+.button { -fx-padding: 6 12; }
+.button.accent,.check-box:selected > .box { -fx-background-color: #008779; -fx-text-fill: white; }
+.check-box:selected > .box > .mark { -fx-background-color: white; }
+.list-view { -fx-background-insets: 0; -fx-background-color: -surface; -fx-padding: 0; }
+.list-cell, .list-cell:filled:selected { -fx-background-color: -surface; -fx-padding: 7 14; }
+.list-cell:filled { -fx-border-color: transparent transparent -stroke transparent; }
+.list-cell:filled:selected { -fx-background-color: derive(-surface,8%); }
+.muted { -fx-text-fill: -muted; -fx-font-size: 12px; }
+.filename { -fx-font-weight: bold; }
+.split-pane { -fx-background-color: transparent; -fx-padding: 14; }
+.split-pane-divider { -fx-background-color: transparent; -fx-padding: 6; }
+.icon { -fx-fill: transparent; -fx-stroke: -fx-text-background-color; -fx-stroke-width: 1.6; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
+.brand .icon { -fx-stroke: #00ad99; -fx-stroke-width: 2; }
+.list-cell .icon { -fx-stroke: #509abc; }

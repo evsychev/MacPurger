@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="section">
+    <HBox spacing="8" alignment="CENTER_LEFT" styleClass="section-head">
+        <Label fx:id="heading" styleClass="heading"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="scan" styleClass="button,accent"/>
+        <Button fx:id="remove"/>
+        <Button fx:id="ignore"/>
+    </HBox>
+    <ListView fx:id="list" VBox.vgrow="ALWAYS" minHeight="42"/>
+    <FlowPane fx:id="footer" hgap="8" vgap="5" alignment="CENTER_LEFT" styleClass="footer"/>
+</VBox>

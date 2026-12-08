@@ -1,7 +1,9 @@
 package org.company;
 
-public class Main {
+import javafx.application.Application;
+
+public final class Main {
     public static void main(String[] args) {
-        System.out.println("Hello, World!");
+        Application.launch(MacPurger.class,args);
     }
 }
