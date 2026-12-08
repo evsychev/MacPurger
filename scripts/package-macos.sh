@@ -2,30 +2,23 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-case "$(uname -sm)" in
-    "Darwin arm64") classifier=mac-aarch64 ;;
-    "Darwin x86_64") classifier=mac ;;
-    *) echo "Build the macOS app on an Intel or Apple Silicon Mac." >&2; exit 1 ;;
-esac
+if [[ $(uname -s) != Darwin ]]; then
+    echo "Build the macOS app on a Mac." >&2
+    exit 1
+fi
 
-maven=${MVN:-mvn}
-repository=${MAVEN_REPO_LOCAL:-"$HOME/.m2/repository"}
-"$maven" "-Dmaven.repo.local=$repository" "$@" package
-
-fx_version=$(xmllint --xpath "string(//*[local-name()='javafx.version'])" pom.xml)
-module_path=target/MacPurger.jar
-for module in base graphics controls fxml; do
-    artifact="javafx-$module"
-    jar="$repository/org/openjfx/$artifact/$fx_version/$artifact-$fx_version-$classifier.jar"
-    if [[ ! -f "$jar" ]]; then echo "Missing JavaFX module: $jar" >&2; exit 1; fi
-    module_path="$module_path:$jar"
-done
+if [[ -n ${MAVEN_REPO_LOCAL:-} ]]; then
+    set -- "-Dmaven.repo.local=$MAVEN_REPO_LOCAL" "$@"
+fi
+"${MVN:-mvn}" "$@" package dependency:build-classpath \
+    -DincludeScope=runtime -Dmdep.outputFile=target/runtime.path -Dmdep.regenerateFile=true
+module_path="target/MacPurger.jar:$(< target/runtime.path)"
 
 mkdir -p target/dist
 staging=$(mktemp -d "target/dist/build.XXXXXX")
 jpackage --type app-image --name MacPurger --app-version 1.0 \
     --dest "$staging" --module-path "$module_path" \
-    --module com.macpurger/org.company.Main --add-modules jdk.localedata \
+    --module com.macpurger/org.company.Main --add-modules jdk.localedata,ch.qos.logback.classic \
     --java-options '--enable-native-access=javafx.graphics' \
     --mac-package-identifier com.macpurger.cleaner
 

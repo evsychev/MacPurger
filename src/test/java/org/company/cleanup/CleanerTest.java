@@ -1,0 +1,190 @@
+package org.company.cleanup;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.AnnotatedElementContext;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.io.TempDirFactory;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import org.company.cleanup.Cleaner.Candidate;
+import org.company.cleanup.Cleaner.Scope;
+import static org.junit.jupiter.api.Assertions.*;
+
+class CleanerTest {
+    // The macOS default temp directory is in the protected /private/var/folders tree.
+    public static class WorkspaceTemp implements TempDirFactory {
+        @Override
+        public Path createTempDirectory(AnnotatedElementContext element, ExtensionContext test) throws IOException {
+            return Files.createTempDirectory(Path.of("target").toRealPath(), "cleanup-test-");
+        }
+    }
+
+    @TempDir(factory = WorkspaceTemp.class)
+    Path home;
+    private Cleaner cleaner;
+
+    @BeforeEach
+    void setUp() {
+        cleaner = new Cleaner(home);
+    }
+
+    private Path file(String relative, int days) throws IOException {
+        Path file = home.resolve(relative);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "fixture");
+        return Files.setLastModifiedTime(file, FileTime.from(Instant.now().minus(Duration.ofDays(days))));
+    }
+
+    @Test
+    void defaultScanIsScopedAndRespectsAgeAndExclusions() throws IOException {
+        Path rotated = file("Library/Logs/app.log.1.gz", 32);
+        Path report = file("Library/Logs/DiagnosticReports/report.ips", 35);
+        Path ignored = file("Library/Logs/skip.log.2", 45);
+        file("Library/Logs/current.log", 45);
+        file("Library/Logs/recent.log.1", 2);
+        file("Library/Caches/another.app/data", 45);
+        Path ownCache = file("Library/Caches/com.macpurger.cleaner/item", 45);
+        file("Downloads/image.dmg", 45);
+        Files.createSymbolicLink(home.resolve("Library/Logs/alias.log.1"), rotated);
+
+        var scan = cleaner.scan(Scope.STANDARD, List.of(), Set.of(ignored), 30);
+
+        assertEquals(Set.of(rotated, report, ownCache), Set.copyOf(scan.files().stream().map(Candidate::path).toList()));
+        assertTrue(scan.skipped().isEmpty());
+    }
+
+    @Test
+    void customScanWalksAllAccessibleBranchesUnderEachSelectedFolder() throws IOException {
+        Path top = file("first/top.tmp", 45);
+        Path deep = file("first/a/b/c/d/e/deep.part", 45);
+        Path sibling = file("first/a/other/.hidden/old.log.2", 45);
+        Path second = file("second/one/two/three/item.tmp", 45);
+        file("first/a/ignored/nested/skip.tmp", 45);
+        Path outside = file("outside/skip.tmp", 45);
+        Files.createSymbolicLink(home.resolve("first/a/link"), outside.getParent());
+
+        var roots = List.of(home.resolve("first"), home.resolve("second"));
+        var scan = cleaner.scan(Scope.CUSTOM, roots, Set.of(home.resolve("first/a/ignored")), 30);
+
+        var expected = List.of(top, deep, sibling, second).stream().sorted().toList();
+        assertEquals(expected, scan.files().stream().map(Candidate::path).sorted().toList());
+        assertTrue(scan.skipped().isEmpty());
+    }
+
+    @Test
+    void broadCustomRootUsesProtectedDirectoriesAndDedicatedDownloadsRules() throws IOException {
+        Path installer = file("Downloads/example.DMG", 40);
+        file("Downloads/notes.txt", 100);
+        Path incomplete = file("Downloads/partial.part", 40);
+        Path temp = file("Projects/build/item.tmp", 40);
+        Path cache = file("Library/Caches/com.macpurger.cleaner/item", 40);
+        file("Library/Caches/another.app.id/item.tmp", 40);
+        file("Library/Application Support/keep.tmp", 40);
+        file("Projects/build/final.txt", 40);
+        file("Projects/.git/keep.tmp", 40);
+        file("Projects/Photos.photoslibrary/keep.tmp", 40);
+
+        var downloads = cleaner.scan(Scope.DOWNLOADS, List.of(), Set.of(), 30);
+        assertEquals(List.of(installer), downloads.files().stream().map(Candidate::path).toList());
+
+        var broad = cleaner.scan(Scope.CUSTOM, List.of(home, home.resolve("Projects")), Set.of(), 30);
+        assertEquals(List.of(cache, temp), broad.files().stream().map(Candidate::path).toList());
+
+        var explicit = cleaner.scan(Scope.CUSTOM, List.of(home, home.resolve("Downloads")), Set.of(), 30);
+        Candidate selected = explicit.files().stream().filter(c -> c.path().equals(incomplete)).findFirst().orElseThrow();
+        assertEquals(home.resolve("Downloads"), selected.root());
+        Candidate broadSelection = new Candidate(incomplete, home, Scope.CUSTOM,
+            selected.key(), selected.bytes(), selected.modified());
+        List<Path> attempted = new ArrayList<>();
+        var removal = new FileRemoval(new CleanupPolicy(home), attempted::add);
+        var outcome = removal.remove(List.of(broadSelection), Set.of(), List.of(home), Instant.now());
+        assertEquals("excluded", outcome.skipped().get(incomplete));
+        assertTrue(attempted.isEmpty());
+        assertEquals(Set.of(incomplete), removal.remove(List.of(selected), Set.of(), List.of(selected.root()), Instant.now()).removed());
+        assertEquals(List.of(incomplete), attempted);
+    }
+
+    @Test
+    void ignoredDirectoryCoversNestedCustomRootsAndPendingSelections() throws IOException {
+        Path oldFile = file("project/build/temp.tmp", 60);
+        Path project = home.resolve("project");
+        List<Path> roots = List.of(project, oldFile.getParent());
+        var selected = cleaner.scan(Scope.CUSTOM, roots, Set.of(), 30).files();
+        assertEquals(1, selected.size());
+        assertTrue(cleaner.scan(Scope.CUSTOM, roots, Set.of(project), 30).files().isEmpty());
+
+        var removal = new FileRemoval(new CleanupPolicy(home), path -> fail("Ignored path reached Trash"));
+        var result = removal.remove(selected, Set.of(project), roots, Instant.now());
+        assertEquals("excluded", result.skipped().get(oldFile));
+    }
+
+    @Test
+    void failedMoveDoesNotPermanentlyDeleteFile() throws IOException {
+        Path temp = file("project/build.tmp", 60);
+        var roots = List.of(temp.getParent());
+        var selected = cleaner.scan(Scope.CUSTOM, roots, Set.of(), 30).files();
+        var removal = new FileRemoval(new CleanupPolicy(home), path -> false);
+
+        var result = removal.remove(selected, Set.of(), roots, Instant.now());
+
+        assertEquals("trashFailed", result.skipped().get(temp));
+        assertTrue(result.removed().isEmpty());
+        assertTrue(Files.exists(temp));
+    }
+
+    @Test
+    void cleanupRechecksSelectionAndIdentity() throws IOException {
+        Path path = file(".Trash/item.txt", 0);
+        var roots = cleaner.roots(Scope.TRASH, List.of());
+        var selected = cleaner.scan(Scope.TRASH, List.of(), Set.of(), 30).files();
+        assertTrue(cleaner.remove(selected, Set.of(path), roots, 30).removed().isEmpty());
+        assertTrue(cleaner.remove(selected, Set.of(), List.of(), 30).removed().isEmpty());
+
+        Files.writeString(path, "changed contents");
+        assertEquals("changed", cleaner.remove(selected, Set.of(), roots, 30).skipped().get(path));
+        assertTrue(Files.exists(path));
+
+        var refreshed = cleaner.scan(Scope.TRASH, List.of(), Set.of(), 30).files();
+        assertEquals(Set.of(path), cleaner.remove(refreshed, Set.of(), roots, 30).removed());
+        assertFalse(Files.exists(path));
+    }
+
+    @Test
+    void replacedParentMustNotRedirectCleanup() throws IOException {
+        file(".Trash/nested/keep", 0);
+        var scan = cleaner.scan(Scope.TRASH, List.of(), Set.of(), 30);
+        Files.move(home.resolve(".Trash/nested"), home.resolve("outside"));
+        Files.createSymbolicLink(home.resolve(".Trash/nested"), home.resolve("outside"));
+
+        var result = cleaner.remove(scan.files(), Set.of(), List.of(home.resolve(".Trash")), 30);
+
+        assertTrue(result.removed().isEmpty());
+        assertTrue(Files.exists(home.resolve("outside/keep")));
+    }
+
+    @Test
+    void replacementWithSameSizeAndTimestampKeepsItsOwnIdentity() throws IOException {
+        Path original = file(".Trash/item.txt", 1);
+        var selected = cleaner.scan(Scope.TRASH, List.of(), Set.of(), 30).files();
+        Path replacement = file("replacement.txt", 1);
+        Files.setLastModifiedTime(replacement, selected.getFirst().modified());
+        Files.move(replacement, original, StandardCopyOption.REPLACE_EXISTING);
+
+        var outcome = cleaner.remove(selected, Set.of(), List.of(original.getParent()), 30);
+
+        assertEquals("changed", outcome.skipped().get(original));
+        assertTrue(Files.exists(original));
+    }
+}

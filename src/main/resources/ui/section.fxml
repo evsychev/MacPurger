@@ -5,10 +5,20 @@
     <HBox spacing="8" alignment="CENTER_LEFT" styleClass="section-head">
         <Label fx:id="heading" styleClass="heading"/>
         <Region HBox.hgrow="ALWAYS"/>
-        <Button fx:id="scan" styleClass="button,accent"/>
-        <Button fx:id="remove"/>
-        <Button fx:id="ignore"/>
+        <Button fx:id="scan" text="%scan" styleClass="button,accent" onAction="#analyze"/>
+        <Button fx:id="remove" onAction="#clean"/>
+        <Button fx:id="ignore" text="%ignore" onAction="#exclude"/>
     </HBox>
-    <ListView fx:id="list" VBox.vgrow="ALWAYS" minHeight="42"/>
-    <FlowPane fx:id="footer" hgap="8" vgap="5" alignment="CENTER_LEFT" styleClass="footer"/>
+    <ListView fx:id="list" VBox.vgrow="ALWAYS" minHeight="42">
+        <placeholder><Label fx:id="placeholder"/></placeholder>
+    </ListView>
+    <FlowPane hgap="8" vgap="5" alignment="CENTER_LEFT" styleClass="footer">
+        <ChoiceBox fx:id="scopeChoice"/>
+        <Label fx:id="ageLabel" text="%days"/>
+        <Spinner fx:id="age" prefWidth="95"/>
+        <Button fx:id="addFolder" text="%add" onAction="#chooseFolder"/>
+        <Button fx:id="manageFolders" onAction="#showFolders"/>
+        <Label fx:id="status" styleClass="muted"/>
+        <Button fx:id="details" onAction="#showFailures"/>
+    </FlowPane>
 </VBox>
