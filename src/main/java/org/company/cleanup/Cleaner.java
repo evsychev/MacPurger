@@ -24,7 +24,8 @@ import java.util.Set;
 public final class Cleaner {
     public enum Scope { STANDARD, CUSTOM, DOWNLOADS, TRASH }
 
-    public record Candidate(Path path, Path root, Scope scope, Object key, long bytes, FileTime modified) {
+    public record Candidate(Path path, Path root, Scope scope, Object key, long bytes, FileTime modified,
+                            boolean preselected) {
         boolean matches(BasicFileAttributes attributes) {
             return attributes.isRegularFile() && key.equals(attributes.fileKey())
                 && bytes == attributes.size() && modified.equals(attributes.lastModifiedTime());
@@ -74,10 +75,11 @@ public final class Cleaner {
                     @Override
                     public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
                         if (Thread.currentThread().isInterrupted()) return FileVisitResult.TERMINATE;
-                        if (!ignored.contains(file) && !policy.excludes(file, scope, root)
-                            && policy.acceptsFile(file, scope, attrs, cutoff)) {
+                        if (ignored.contains(file) || policy.excludes(file, scope, root)) return FileVisitResult.CONTINUE;
+                        var match = policy.classify(file, scope, attrs, cutoff);
+                        if (match != CleanupPolicy.Match.SKIP) {
                             candidates.putIfAbsent(file, new Candidate(file, root, scope,
-                                attrs.fileKey(), attrs.size(), attrs.lastModifiedTime()));
+                                attrs.fileKey(), attrs.size(), attrs.lastModifiedTime(), match == CleanupPolicy.Match.PRESELECT));
                         }
                         return FileVisitResult.CONTINUE;
                     }

@@ -6,6 +6,9 @@ import org.company.cleanup.Cleaner.Scope;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -14,6 +17,11 @@ import java.util.regex.Pattern;
 
 final class CleanupPolicy {
     private static final Pattern ROTATED_LOG = Pattern.compile(".+\\.log\\.(?:[0-9]+(?:\\.gz)?|gz)");
+
+    private static final Pattern DATED_LOG = Pattern.compile(
+        ".+\\.(?:(\\d{4}-\\d{1,2}-\\d{1,2})\\.log|log\\.(\\d{4}-\\d{1,2}-\\d{1,2}))\\.gz");
+
+    enum Match { SKIP, PRESELECT, REVIEW }
 
     private final Path logs;
     private final Path diagnostics;
@@ -76,17 +84,37 @@ final class CleanupPolicy {
         return false;
     }
 
-    boolean acceptsFile(Path path, Scope scope, BasicFileAttributes attributes, Instant cutoff) {
-        if (!attributes.isRegularFile() || attributes.fileKey() == null) return false;
+    Match classify(Path path, Scope scope, BasicFileAttributes attributes, Instant cutoff) {
+        if (!attributes.isRegularFile() || attributes.fileKey() == null) return Match.SKIP;
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (scope == Scope.TRASH) return path.startsWith(trash) && !name.equals(".ds_store");
-        if (attributes.lastModifiedTime().toInstant().isAfter(cutoff)) return false;
-        if (scope == Scope.DOWNLOADS) {
-            return path.startsWith(downloads) && FilenameUtils.isExtension(name, "zip", "dmg", "pkg");
+        if (scope == Scope.TRASH) {
+            return path.startsWith(trash) && !name.equals(".ds_store") ? Match.PRESELECT : Match.SKIP;
         }
-        if (path.startsWith(appCache)) return true;
-        if (path.startsWith(diagnostics)) return FilenameUtils.isExtension(name, "ips", "crash");
-        if (ROTATED_LOG.matcher(name).matches()) return scope == Scope.CUSTOM || path.startsWith(logs);
-        return scope == Scope.CUSTOM && FilenameUtils.isExtension(name, "tmp", "part");
+        if (attributes.lastModifiedTime().toInstant().isAfter(cutoff)) return Match.SKIP;
+        if (scope == Scope.DOWNLOADS) {
+            return path.startsWith(downloads) && FilenameUtils.isExtension(name, "zip", "dmg", "pkg")
+                ? Match.PRESELECT : Match.SKIP;
+        }
+        if (path.startsWith(appCache)) return Match.PRESELECT;
+        if (path.startsWith(diagnostics)) {
+            if (FilenameUtils.isExtension(name, "ips", "crash")) return Match.PRESELECT;
+            return FilenameUtils.isExtension(name, "spin", "diag", "dpsub") ? Match.REVIEW : Match.SKIP;
+        }
+        // Check dated names first: the generic *.log.gz rule also matches invalid dates.
+        var dated = DATED_LOG.matcher(name);
+        if (dated.matches()) {
+            if (!path.startsWith(logs)) return Match.SKIP;
+            String value = dated.group(1) != null ? dated.group(1) : dated.group(2);
+            try {
+                LocalDate date = LocalDate.parse(value);
+                return date.isAfter(cutoff.atZone(ZoneId.systemDefault()).toLocalDate()) ? Match.SKIP : Match.REVIEW;
+            } catch (DateTimeParseException invalidDate) {
+                return Match.SKIP;
+            }
+        }
+        if (ROTATED_LOG.matcher(name).matches() && (scope == Scope.CUSTOM || path.startsWith(logs))) {
+            return Match.PRESELECT;
+        }
+        return scope == Scope.CUSTOM && FilenameUtils.isExtension(name, "tmp", "part") ? Match.PRESELECT : Match.SKIP;
     }
 }

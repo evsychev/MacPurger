@@ -51,7 +51,7 @@ final class FileRemoval {
                     continue;
                 }
                 BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-                if (!file.matches(attrs) || !policy.acceptsFile(path, file.scope(), attrs, cutoff)) {
+                if (!file.matches(attrs) || policy.classify(path, file.scope(), attrs, cutoff) == CleanupPolicy.Match.SKIP) {
                     skipped.put(path, "changed");
                 } else if (file.scope() == Scope.TRASH) {
                     if (deleteFromTrash(file)) removed.add(path);

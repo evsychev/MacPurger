@@ -33,7 +33,7 @@ import java.util.Set;
 final class CleanupSection {
     record Row(Cleaner.Candidate file, BooleanProperty checked) {
         Row(Cleaner.Candidate file) {
-            this(file, new SimpleBooleanProperty(true));
+            this(file, new SimpleBooleanProperty(file.preselected()));
         }
     }
 
@@ -150,7 +150,7 @@ final class CleanupSection {
                 });
             }
             rows.setAll(found);
-            selectedCount = found.size();
+            selectedCount = (int) found.stream().filter(row -> row.checked().get()).count();
             skipped = result.skipped();
             scanned = true;
             updateControls();

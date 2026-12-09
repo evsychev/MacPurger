@@ -66,6 +66,39 @@ class CleanerTest {
     }
 
     @Test
+    void extraReportsRequireDiagnosticDirectoryAndMinimumAge() throws IOException {
+        Path spin = file("Library/Logs/DiagnosticReports/app.SPIN", 40);
+        Path diag = file("Library/Logs/DiagnosticReports/nested/app.diag", 40);
+        Path sub = file("Library/Logs/DiagnosticReports/app.dpsub", 40);
+        file("Library/Logs/DiagnosticReports/recent.spin", 1);
+        file("Library/Logs/other/app.diag", 40);
+        file("Documents/app.dpsub", 40);
+
+        var files = cleaner.scan(Scope.CUSTOM, List.of(home), Set.of(), 30).files();
+        assertEquals(Set.of(spin, diag, sub), Set.copyOf(files.stream().map(Candidate::path).toList()));
+        assertTrue(files.stream().noneMatch(Candidate::preselected));
+    }
+
+    @Test
+    void datedLogsRequireValidOldDateAndOldModificationTime() throws IOException {
+        Path first = file("Library/Logs/nested/app.2020-02-29.log.gz", 45);
+        Path second = file("Library/Logs/app.log.2021-01-15.GZ", 45);
+        Path regular = file("Library/Logs/app.log.gz", 45);
+        file("Library/Logs/app.2021-02-29.log.gz", 45);
+        file("Library/Logs/app.2021-1-2.log.gz", 45);
+        file("Library/Logs/app.log.2021-13-01.gz", 45);
+        file("Library/Logs/app.2999-01-01.log.gz", 45);
+        file("Library/Logs/app.log.2021-01-01.gz", 2);
+        file("Library/Logs/app.2021-01-01.log", 45);
+        file("Projects/app.2021-01-01.log.gz", 45);
+
+        var files = cleaner.scan(Scope.STANDARD, List.of(), Set.of(), 30).files();
+        assertEquals(Set.of(first, second, regular), Set.copyOf(files.stream().map(Candidate::path).toList()));
+        assertEquals(List.of(regular), files.stream().filter(Candidate::preselected).map(Candidate::path).toList());
+        assertTrue(cleaner.scan(Scope.CUSTOM, List.of(home.resolve("Projects")), Set.of(), 30).files().isEmpty());
+    }
+
+    @Test
     void customScanWalksAllAccessibleBranchesUnderEachSelectedFolder() throws IOException {
         Path top = file("first/top.tmp", 45);
         Path deep = file("first/a/b/c/d/e/deep.part", 45);
@@ -106,7 +139,7 @@ class CleanerTest {
         Candidate selected = explicit.files().stream().filter(c -> c.path().equals(incomplete)).findFirst().orElseThrow();
         assertEquals(home.resolve("Downloads"), selected.root());
         Candidate broadSelection = new Candidate(incomplete, home, Scope.CUSTOM,
-            selected.key(), selected.bytes(), selected.modified());
+            selected.key(), selected.bytes(), selected.modified(), selected.preselected());
         List<Path> attempted = new ArrayList<>();
         var removal = new FileRemoval(new CleanupPolicy(home), attempted::add);
         var outcome = removal.remove(List.of(broadSelection), Set.of(), List.of(home), Instant.now());
