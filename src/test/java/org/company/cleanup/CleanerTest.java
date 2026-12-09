@@ -99,6 +99,58 @@ class CleanerTest {
     }
 
     @Test
+    void standardScanOffersOnlyOldCompletedHomebrewDownloads() throws IOException {
+        String directory = "Library/Caches/Homebrew/downloads/";
+        String prefix = directory + "a".repeat(64) + "--";
+        Path orphan = file(prefix + "example.tar.gz", 50);
+        Path ignored = file(prefix + "ignored.dmg", 50);
+        file(prefix + "partial.incomplete", 50);
+        file(prefix + "new.tar.gz", 1);
+        file(directory + "unrelated.dmg", 50);
+        file(directory + "nested/" + "b".repeat(64) + "--other.dmg", 50);
+        file("Library/Caches/Homebrew/api/keep.json", 50);
+        Files.createSymbolicLink(home.resolve(prefix + "alias"), orphan);
+
+        var brew = new HomebrewDownloads(home.resolve("Library/Caches/Homebrew"), null);
+        var scan = new Cleaner(new CleanupPolicy(home, brew)).scan(Scope.STANDARD, List.of(), Set.of(ignored), 30);
+        assertEquals(List.of(orphan), scan.files().stream().map(Candidate::path).toList());
+        assertFalse(scan.files().getFirst().preselected());
+    }
+
+    @Test
+    void homebrewPreviewIsRecheckedAndNeverExecutesCleanup() throws IOException {
+        String cache = "Library/Caches/Homebrew/";
+        Path archive = file(cache + "downloads/" + "b".repeat(64) + "--tool.tar.gz", 60);
+        Path alias = home.resolve(cache + "tool--1.0.tar.gz");
+        Files.createSymbolicLink(alias, alias.getParent().relativize(archive));
+        Path brew = Files.writeString(home.resolve("brew"), """
+            #!/bin/sh
+            [ "$*" = "cleanup --dry-run" ] || exit 1
+            cat "$0.preview"
+            """);
+        assertTrue(brew.toFile().setExecutable(true));
+        Path plan = home.resolve("brew.preview");
+        Files.writeString(plan, "Would remove: " + alias + " (7B)\nWould remove: /opt/homebrew/Cellar/tool/1 (20MB)");
+        var policy = new CleanupPolicy(home, new HomebrewDownloads(home.resolve(cache), brew));
+        var scanner = new Cleaner(policy);
+        var files = scanner.scan(Scope.STANDARD, List.of(), Set.of(), 30).files();
+        assertEquals(List.of(archive), files.stream().map(Candidate::path).toList());
+        assertTrue(scanner.scan(Scope.STANDARD, List.of(), Set.of(alias), 30).files().isEmpty());
+
+        List<Path> attempted = new ArrayList<>();
+        var removal = new FileRemoval(policy, attempted::add);
+        var roots = scanner.roots(Scope.STANDARD, List.of());
+        Path live = home.resolve(cache + "Cask/live");
+        Files.createDirectories(live.getParent());
+        Files.createSymbolicLink(live, archive);
+        assertTrue(removal.remove(files, Set.of(), roots, Instant.now()).removed().isEmpty());
+        assertTrue(attempted.isEmpty());
+        Files.writeString(plan, "Would remove: " + alias + " (7B)\nWould remove: " + live + " (7B)");
+        assertEquals(Set.of(archive), removal.remove(files, Set.of(), roots, Instant.now()).removed());
+        assertEquals(List.of(archive), attempted);
+    }
+
+    @Test
     void customScanWalksAllAccessibleBranchesUnderEachSelectedFolder() throws IOException {
         Path top = file("first/top.tmp", 45);
         Path deep = file("first/a/b/c/d/e/deep.part", 45);

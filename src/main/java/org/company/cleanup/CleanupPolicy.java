@@ -23,6 +23,7 @@ final class CleanupPolicy {
 
     enum Match { SKIP, PRESELECT, REVIEW }
 
+    final HomebrewDownloads homebrew;
     private final Path logs;
     private final Path diagnostics;
     private final Path caches;
@@ -32,6 +33,11 @@ final class CleanupPolicy {
     private final List<Path> protectedDirectories;
 
     CleanupPolicy(Path home) {
+        this(home, new HomebrewDownloads(home));
+    }
+
+    CleanupPolicy(Path home, HomebrewDownloads homebrew) {
+        this.homebrew = homebrew;
         Path library = home.toAbsolutePath().normalize().resolve("Library");
         logs = library.resolve("Logs");
         diagnostics = logs.resolve("DiagnosticReports");
@@ -49,7 +55,7 @@ final class CleanupPolicy {
 
     List<Path> roots(Scope scope, Collection<Path> folders) {
         return switch (scope) {
-            case STANDARD -> List.of(appCache, logs);
+            case STANDARD -> List.of(appCache, logs, homebrew.directory());
             case DOWNLOADS -> List.of(downloads);
             case TRASH -> List.of(trash);
             case CUSTOM -> List.copyOf(folders);
@@ -94,6 +100,9 @@ final class CleanupPolicy {
         if (scope == Scope.DOWNLOADS) {
             return path.startsWith(downloads) && FilenameUtils.isExtension(name, "zip", "dmg", "pkg")
                 ? Match.PRESELECT : Match.SKIP;
+        }
+        if (path.startsWith(homebrew.directory())) {
+            return scope == Scope.STANDARD && homebrew.isDownload(path) ? Match.REVIEW : Match.SKIP;
         }
         if (path.startsWith(appCache)) return Match.PRESELECT;
         if (path.startsWith(diagnostics)) {

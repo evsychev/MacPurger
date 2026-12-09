@@ -40,9 +40,24 @@ final class FileRemoval {
         Set<Path> roots = Set.copyOf(allowedRoots);
         Set<Path> removed = new HashSet<>();
         Map<Path, String> skipped = new LinkedHashMap<>();
+        Path brewRoot = policy.homebrew.directory();
+        Set<Path> retained = Set.of();
+        boolean previewFailed = false;
+        if (files.stream().anyMatch(file -> file.root().equals(brewRoot))) {
+            try {
+                if (!brewRoot.toRealPath().equals(brewRoot)) throw new IOException("Homebrew cache changed");
+                retained = policy.homebrew.retained(ignored);
+            } catch (IOException | SecurityException e) {
+                previewFailed = true;
+            }
+        }
         for (Candidate file : files) {
             Path path = file.path();
             try {
+                if (path.startsWith(brewRoot) && (previewFailed || !file.root().equals(brewRoot) || retained.contains(path))) {
+                    skipped.put(path, previewFailed ? "access" : "excluded");
+                    continue;
+                }
                 if (!policy.allowsRoot(file.scope(), file.root(), roots)
                     || !path.startsWith(file.root()) || path.equals(file.root())
                     || CleanupPolicy.isIgnored(path, ignored) || policy.excludes(path, file.scope(), file.root())

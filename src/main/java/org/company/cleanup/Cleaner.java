@@ -39,7 +39,11 @@ public final class Cleaner {
     private final FileRemoval removal;
 
     public Cleaner(Path home) {
-        policy = new CleanupPolicy(home);
+        this(new CleanupPolicy(home));
+    }
+
+    Cleaner(CleanupPolicy policy) {
+        this.policy = policy;
         removal = new FileRemoval(policy);
     }
 
@@ -64,10 +68,13 @@ public final class Cleaner {
                     skipped.put(root, "excluded");
                     continue;
                 }
+                boolean brew = root.equals(policy.homebrew.directory()) && scope == Scope.STANDARD;
+                Set<Path> retained = brew ? policy.homebrew.retained(ignored) : Set.of();
                 Files.walkFileTree(root, new SimpleFileVisitor<>() {
                     @Override
                     public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attrs) {
                         if (Thread.currentThread().isInterrupted()) return FileVisitResult.TERMINATE;
+                        if (brew && !directory.equals(root)) return FileVisitResult.SKIP_SUBTREE;
                         return ignored.contains(directory) || policy.excludes(directory, scope, root)
                             ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
                     }
@@ -75,7 +82,8 @@ public final class Cleaner {
                     @Override
                     public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
                         if (Thread.currentThread().isInterrupted()) return FileVisitResult.TERMINATE;
-                        if (ignored.contains(file) || policy.excludes(file, scope, root)) return FileVisitResult.CONTINUE;
+                        if (ignored.contains(file) || retained.contains(file) || policy.excludes(file, scope, root))
+                            return FileVisitResult.CONTINUE;
                         var match = policy.classify(file, scope, attrs, cutoff);
                         if (match != CleanupPolicy.Match.SKIP) {
                             candidates.putIfAbsent(file, new Candidate(file, root, scope,
