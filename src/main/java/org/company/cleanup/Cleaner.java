@@ -51,11 +51,12 @@ public final class Cleaner {
         return policy.roots(scope, folders);
     }
 
-    public Scan scan(Scope scope, Collection<Path> folders, Set<Path> ignored, int days) {
+    public Scan scan(Scope requested, Collection<Path> folders, Set<Path> ignored, int days) {
         Map<Path, Candidate> candidates = new LinkedHashMap<>();
         Map<Path, String> skipped = new LinkedHashMap<>();
         Instant cutoff = Instant.now().minus(Duration.ofDays(days));
-        for (Path root : roots(scope, folders)) {
+        for (Path root : roots(requested, folders)) {
+            Scope scope = policy.scopeForRoot(requested, root);
             if (Thread.currentThread().isInterrupted()) break;
             if (CleanupPolicy.isIgnored(root, ignored)) continue;
             try {
@@ -87,7 +88,8 @@ public final class Cleaner {
                         var match = policy.classify(file, scope, attrs, cutoff);
                         if (match != CleanupPolicy.Match.SKIP) {
                             candidates.putIfAbsent(file, new Candidate(file, root, scope,
-                                attrs.fileKey(), attrs.size(), attrs.lastModifiedTime(), match == CleanupPolicy.Match.PRESELECT));
+                                attrs.fileKey(), attrs.size(), attrs.lastModifiedTime(),
+                                scope == requested && match == CleanupPolicy.Match.PRESELECT));
                         }
                         return FileVisitResult.CONTINUE;
                     }
@@ -113,7 +115,7 @@ public final class Cleaner {
         List<Candidate> sorted = candidates.values().stream()
             .sorted(Comparator.comparingLong(Candidate::bytes).reversed().thenComparing(Candidate::path))
             .toList();
-        log.info("Scanned {}: {} candidates, {} skipped", scope, sorted.size(), skipped.size());
+        log.info("Scanned {}: {} candidates, {} skipped", requested, sorted.size(), skipped.size());
         return new Scan(sorted, skipped);
     }
 

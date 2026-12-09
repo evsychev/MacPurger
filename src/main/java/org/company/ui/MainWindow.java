@@ -221,7 +221,8 @@ public final class MainWindow {
     }
 
     boolean confirm(String action, List<Cleaner.Candidate> files) {
-        var confirm = new ButtonType(action, ButtonBar.ButtonData.OK_DONE);
+        boolean permanent = files.getFirst().scope() == Cleaner.Scope.TRASH;
+        var confirm = new ButtonType(action, permanent ? ButtonBar.ButtonData.OTHER : ButtonBar.ButtonData.OK_DONE);
         var cancel = new ButtonType(language.text("cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
         long bytes = files.stream().mapToLong(Cleaner.Candidate::bytes).sum();
         String summary = language.text("selected") + " " + language.count(files.size()) + "   ·   " + language.size(bytes);

@@ -47,7 +47,12 @@ final class CandidateCell extends ListCell<CleanupSection.Row> {
         check.selectedProperty().bindBidirectional(row.checked());
         check.setAccessibleText(window.display(file.path()));
         name.setText(file.path().getFileName().toString());
-        path.setText(window.display(file.path().getParent()));
+        String location = window.display(file.path().getParent());
+        path.setText(switch (file.scope()) {
+            case DOWNLOADS -> language.text("downloads") + " · " + location;
+            case TRASH -> language.text("bin") + " · " + language.text("delete") + " · " + location;
+            default -> location;
+        });
         bytes.setText(language.size(file.bytes()));
         setGraphic(line);
     }

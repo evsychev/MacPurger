@@ -55,15 +55,23 @@ final class CleanupPolicy {
 
     List<Path> roots(Scope scope, Collection<Path> folders) {
         return switch (scope) {
-            case STANDARD -> List.of(appCache, logs, homebrew.directory());
+            case STANDARD -> List.of(appCache, logs, homebrew.directory(), downloads, trash);
             case DOWNLOADS -> List.of(downloads);
             case TRASH -> List.of(trash);
             case CUSTOM -> List.copyOf(folders);
         };
     }
 
+    Scope scopeForRoot(Scope requested, Path root) {
+        if (requested != Scope.STANDARD) return requested;
+        if (root.equals(downloads)) return Scope.DOWNLOADS;
+        if (root.equals(trash)) return Scope.TRASH;
+        return Scope.STANDARD;
+    }
+
     boolean allowsRoot(Scope scope, Path root, Set<Path> allowedRoots) {
-        return allowedRoots.contains(root) && (scope == Scope.CUSTOM || roots(scope, List.of()).contains(root));
+        return allowedRoots.contains(root) && scopeForRoot(scope, root) == scope
+            && (scope == Scope.CUSTOM || roots(scope, List.of()).contains(root));
     }
 
     static boolean isIgnored(Path path, Set<Path> ignored) {

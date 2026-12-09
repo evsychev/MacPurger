@@ -56,13 +56,40 @@ class CleanerTest {
         file("Library/Logs/recent.log.1", 2);
         file("Library/Caches/another.app/data", 45);
         Path ownCache = file("Library/Caches/com.macpurger.cleaner/item", 45);
-        file("Downloads/image.dmg", 45);
+        Path image = file("Downloads/image.dmg", 45);
         Files.createSymbolicLink(home.resolve("Library/Logs/alias.log.1"), rotated);
 
         var scan = cleaner.scan(Scope.STANDARD, List.of(), Set.of(ignored), 30);
 
-        assertEquals(Set.of(rotated, report, ownCache), Set.copyOf(scan.files().stream().map(Candidate::path).toList()));
+        assertEquals(Set.of(rotated, report, ownCache, image), Set.copyOf(scan.files().stream().map(Candidate::path).toList()));
         assertTrue(scan.skipped().isEmpty());
+    }
+
+    @Test
+    void standardScanCombinesScopesAndKeepsTheirRemovalRules() throws IOException {
+        Path log = file("Library/Logs/app.log.1", 45);
+        Path installer = file("Downloads/nested/archive.zip", 45);
+        Path trashed = file(".Trash/nested/document.txt", 1);
+        Path ignored = file(".Trash/keep.txt", 40);
+        file(".Trash/.DS_Store", 50);
+        file("Downloads/recent.pkg", 2);
+        file("Downloads/notes.txt", 50);
+
+        var files = cleaner.scan(Scope.STANDARD, List.of(), Set.of(ignored), 30).files();
+        assertEquals(3, files.size());
+        assertEquals(List.of(log), files.stream().filter(Candidate::preselected).map(Candidate::path).toList());
+        assertEquals(List.of(installer), files.stream().filter(f -> f.scope() == Scope.DOWNLOADS).map(Candidate::path).toList());
+        assertEquals(List.of(trashed), files.stream().filter(f -> f.scope() == Scope.TRASH).map(Candidate::path).toList());
+
+        var moves = new ArrayList<Path>();
+        var removal = new FileRemoval(new CleanupPolicy(home), moves::add);
+        var roots = cleaner.roots(Scope.STANDARD, List.of());
+        var result = removal.remove(files, Set.of(ignored), roots, Instant.now().minus(Duration.ofDays(30)));
+        assertEquals(Set.of(log, installer), Set.copyOf(moves));
+        assertEquals(Set.of(log, installer, trashed), result.removed());
+        assertFalse(Files.exists(trashed));
+        assertTrue(Files.exists(ignored));
+        assertTrue(result.skipped().isEmpty());
     }
 
     @Test
