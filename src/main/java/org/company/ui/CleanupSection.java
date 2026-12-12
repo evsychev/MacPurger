@@ -61,6 +61,8 @@ final class CleanupSection {
     private List<Path> pendingAccessCheck = List.of();
     private boolean scanned;
     private int selectedCount;
+    private long totalBytes;
+    private long selectedBytes;
     private boolean updatingSelection;
 
     @FXML private Label heading;
@@ -150,6 +152,8 @@ final class CleanupSection {
         accessFolders = Map.of();
         pendingAccessCheck = List.of();
         selectedCount = 0;
+        totalBytes = 0;
+        selectedBytes = 0;
         scanned = false;
         updateControls();
     }
@@ -175,8 +179,8 @@ final class CleanupSection {
         manageFolders.setText(language.text("folders") + " (" + language.count(folders.size()) + ")");
         String prompt = scanned ? "empty" : needsFolder ? "add" : "scan";
         placeholder.setText(language.text(prompt));
-        status.setText(scanned ? language.text("files") + " " + language.count(rows.size())
-            + "   ·   " + language.text("selected") + " " + language.count(selectedCount) : "");
+        status.setText(scanned ? language.text("files") + " " + language.count(rows.size()) + " (" + language.size(totalBytes) + ")"
+            + "   ·   " + language.text("selected") + " " + language.count(selectedCount) + " (" + language.size(selectedBytes) + ")" : "");
         details.setText(language.text("skipped") + " " + language.count(skipped.size()));
         show(details, !skipped.isEmpty());
     }
@@ -240,6 +244,7 @@ final class CleanupSection {
                 row.checked().addListener((observable, previous, checked) -> {
                     int delta = checked ? 1 : -1;
                     selectedCount += delta;
+                    selectedBytes += delta * row.file().bytes();
                     if (!updatingSelection) updateControls();
                 });
             }
@@ -278,9 +283,14 @@ final class CleanupSection {
 
     private void recount() {
         selectedCount = 0;
+        totalBytes = 0;
+        selectedBytes = 0;
         for (Row row : rows) {
+            long bytes = row.file().bytes();
+            totalBytes += bytes;
             if (!row.checked().get()) continue;
             selectedCount++;
+            selectedBytes += bytes;
         }
     }
 
