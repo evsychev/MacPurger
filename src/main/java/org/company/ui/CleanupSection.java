@@ -9,6 +9,7 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.concurrent.Task;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
@@ -43,7 +44,6 @@ final class CleanupSection {
     private Map<Path, String> skipped = Map.of();
     private boolean scanned;
     private int selectedCount;
-    private int selectedInTrash;
 
     @FXML private Label heading;
     @FXML private Button scan;
@@ -56,6 +56,8 @@ final class CleanupSection {
     @FXML private Button addFolder;
     @FXML private Button manageFolders;
     @FXML private Label status;
+    @FXML private Node scanProgress;
+    @FXML private Label currentFile;
     @FXML private Button details;
 
     CleanupSection(MainWindow window, Cleaner cleaner, Cleaner.Scope scope) {
@@ -86,6 +88,7 @@ final class CleanupSection {
                 if (days != window.settings().days()) valueFactory.setValue(window.settings().days());
             });
         }
+        show(scanProgress, false);
         updateControls();
         return view;
     }
@@ -94,7 +97,6 @@ final class CleanupSection {
         rows.clear();
         skipped = Map.of();
         selectedCount = 0;
-        selectedInTrash = 0;
         scanned = false;
         updateControls();
     }
@@ -106,7 +108,7 @@ final class CleanupSection {
         scan.setDisable(needsFolder);
         ignore.setDisable(selectedCount == 0);
         remove.setDisable(selectedCount == 0);
-        remove.setText(language.text(actionKey()));
+        remove.setText(language.text("trash"));
         manageFolders.setDisable(folders.isEmpty());
         manageFolders.setText(language.text("folders") + " (" + language.count(folders.size()) + ")");
         String prompt = scanned ? "empty" : needsFolder ? "add" : "scan";
@@ -125,14 +127,38 @@ final class CleanupSection {
     @FXML
     void analyze() {
         Settings snapshot = window.settings();
-        status.setText(window.language().text("scan") + "…");
-        window.work(() -> cleaner.scan(scope, snapshot.folders(), snapshot.ignored(), snapshot.days()), result -> {
+        var task = new Task<Cleaner.Scan>() {
+            private long lastUpdate = System.nanoTime() - 100_000_000L;
+
+            @Override
+            protected Cleaner.Scan call() {
+                return cleaner.scan(scope, snapshot.folders(), snapshot.ignored(), snapshot.days(), path -> {
+                    long now = System.nanoTime();
+                    if (now - lastUpdate >= 100_000_000L) {
+                        updateMessage(path.toAbsolutePath().toString());
+                        lastUpdate = now;
+                    }
+                });
+            }
+        };
+        currentFile.textProperty().bind(task.messageProperty());
+        show(scanProgress, true);
+        task.stateProperty().addListener((observable, previous, state) -> {
+            switch (state) {
+                case SUCCEEDED, FAILED, CANCELLED -> {
+                    currentFile.textProperty().unbind();
+                    currentFile.setText("");
+                    show(scanProgress, false);
+                }
+                default -> { }
+            }
+        });
+        window.work(task, result -> {
             List<Row> found = result.files().stream().map(Row::new).toList();
             for (Row row : found) {
                 row.checked().addListener((observable, previous, checked) -> {
                     int delta = checked ? 1 : -1;
                     selectedCount += delta;
-                    if (row.file().scope() == Cleaner.Scope.TRASH) selectedInTrash += delta;
                     updateControls();
                 });
             }
@@ -152,17 +178,10 @@ final class CleanupSection {
 
     private void recount() {
         selectedCount = 0;
-        selectedInTrash = 0;
         for (Row row : rows) {
             if (!row.checked().get()) continue;
             selectedCount++;
-            if (row.file().scope() == Cleaner.Scope.TRASH) selectedInTrash++;
         }
-    }
-
-    private String actionKey() {
-        if (selectedInTrash == 0) return "trash";
-        return selectedInTrash == selectedCount ? "delete" : "clean";
     }
 
     private List<Cleaner.Candidate> selected() {
@@ -181,29 +200,18 @@ final class CleanupSection {
         var files = selected();
         var language = window.language();
         if (files.isEmpty()) return;
-        String action = language.text(actionKey());
-        var moves = files.stream().filter(f -> f.scope() != Cleaner.Scope.TRASH).toList();
-        var deletions = files.stream().filter(f -> f.scope() == Cleaner.Scope.TRASH).toList();
-        if (!moves.isEmpty() && !window.confirm(language.text("trash"), moves)) return;
-        if (!deletions.isEmpty() && !window.confirm(language.text("delete"), deletions)) return;
+        String action = language.text("trash");
+        if (!window.confirm(action, files)) return;
 
         Settings snapshot = window.settings();
         var roots = cleaner.roots(scope, snapshot.folders());
         window.work(() -> cleaner.remove(files, snapshot.ignored(), roots, snapshot.days()), result -> {
             skipped = result.skipped();
             window.hide(result.removed());
-            var summary = new StringBuilder();
-            if (!moves.isEmpty()) appendResult(summary, "trash", moves, result.removed());
-            if (!deletions.isEmpty()) appendResult(summary, "delete", deletions, result.removed());
-            summary.append(language.text("skipped")).append(" ").append(language.count(skipped.size()));
-            window.message(Alert.AlertType.INFORMATION, action, summary.toString());
+            String summary = action + " — " + language.count(result.removed().size()) + "\n"
+                + language.text("skipped") + " " + language.count(skipped.size());
+            window.message(Alert.AlertType.INFORMATION, action, summary);
         });
-    }
-
-    private void appendResult(StringBuilder summary, String key, List<Cleaner.Candidate> files, Set<Path> removed) {
-        long count = files.stream().filter(file -> removed.contains(file.path())).count();
-        var language = window.language();
-        summary.append(language.text(key)).append(" — ").append(language.count(count)).append("\n");
     }
 
     @FXML

@@ -9,6 +9,7 @@
                 <graphic><FontIcon iconLiteral="bi-trash"/></graphic>
             </Label>
             <Region HBox.hgrow="ALWAYS"/>
+            <Button text="%emptyTrash" styleClass="button,empty-trash" onAction="#emptyTrash"/>
             <ComboBox fx:id="languageChoice" accessibleText="%language"/>
             <ToggleButton fx:id="mode" onAction="#changeTheme"/>
             <Button text="%ignored" onAction="#showIgnored"/>

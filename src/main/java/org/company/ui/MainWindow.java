@@ -1,6 +1,7 @@
 package org.company.ui;
 
 import org.company.cleanup.Cleaner;
+import org.company.cleanup.SystemTrash;
 import org.company.i18n.Localization;
 import org.company.settings.Settings;
 import org.company.settings.SettingsStore;
@@ -220,9 +221,48 @@ public final class MainWindow {
         new PathDialogs(stage, CSS, language).showEntries("skipped", entries);
     }
 
+    @FXML
+    private void emptyTrash() {
+        work(SystemTrash::summarize, this::confirmEmptyTrash);
+    }
+
+    private void confirmEmptyTrash(SystemTrash.Summary summary) {
+        String title = language.text("emptyTrash");
+        if (summary.items() == 0) {
+            message(Alert.AlertType.INFORMATION, title, language.text("empty"));
+            return;
+        }
+        var cancel = new ButtonType(language.text("cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        var empty = new ButtonType(title, ButtonBar.ButtonData.OTHER);
+        String size = summary.bytes().isPresent() ? language.size(summary.bytes().getAsLong()) : "—";
+        String detail = language.text("trashItems") + " " + language.count(summary.items())
+            + "   ·   " + language.text("trashSize") + " " + size;
+        var prompt = new Alert(Alert.AlertType.CONFIRMATION, language.text("emptyTrashConfirm") + "\n\n" + detail, cancel, empty);
+        var access = new ButtonType(language.text("trashAccessSettings"), ButtonBar.ButtonData.HELP);
+        if (summary.bytes().isEmpty()) {
+            prompt.setContentText(prompt.getContentText() + "\n\n" + language.text("trashAccessHint"));
+            prompt.getButtonTypes().add(access);
+        }
+        style(prompt, title);
+        prompt.getDialogPane().lookupButton(empty).getStyleClass().add("empty-trash");
+        var choice = prompt.showAndWait().orElse(cancel);
+        if (choice == access) {
+            work(() -> {
+                SystemTrash.openAccessSettings();
+                return null;
+            }, ignored -> {});
+            return;
+        }
+        if (choice != empty) return;
+
+        work(() -> {
+            SystemTrash.empty();
+            return null;
+        }, ignored -> {});
+    }
+
     boolean confirm(String action, List<Cleaner.Candidate> files) {
-        boolean permanent = files.getFirst().scope() == Cleaner.Scope.TRASH;
-        var confirm = new ButtonType(action, permanent ? ButtonBar.ButtonData.OTHER : ButtonBar.ButtonData.OK_DONE);
+        var confirm = new ButtonType(action, ButtonBar.ButtonData.OK_DONE);
         var cancel = new ButtonType(language.text("cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
         long bytes = files.stream().mapToLong(Cleaner.Candidate::bytes).sum();
         String summary = language.text("selected") + " " + language.count(files.size()) + "   ·   " + language.size(bytes);
@@ -253,6 +293,10 @@ public final class MainWindow {
                 return job.call();
             }
         };
+        work(task, success);
+    }
+
+    <T> void work(Task<T> task, Consumer<T> success) {
         setBusy(true);
         task.setOnSucceeded(event -> {
             setBusy(false);

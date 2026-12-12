@@ -19,10 +19,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 @Slf4j
 public final class Cleaner {
-    public enum Scope { STANDARD, CUSTOM, DOWNLOADS, TRASH }
+    public enum Scope { STANDARD, CUSTOM, DOWNLOADS }
 
     public record Candidate(Path path, Path root, Scope scope, Object key, long bytes, FileTime modified,
                             boolean preselected) {
@@ -52,6 +53,10 @@ public final class Cleaner {
     }
 
     public Scan scan(Scope requested, Collection<Path> folders, Set<Path> ignored, int days) {
+        return scan(requested, folders, ignored, days, path -> {});
+    }
+
+    public Scan scan(Scope requested, Collection<Path> folders, Set<Path> ignored, int days, Consumer<Path> progress) {
         Map<Path, Candidate> candidates = new LinkedHashMap<>();
         Map<Path, String> skipped = new LinkedHashMap<>();
         Instant cutoff = Instant.now().minus(Duration.ofDays(days));
@@ -70,6 +75,7 @@ public final class Cleaner {
                     continue;
                 }
                 boolean brew = root.equals(policy.homebrew.directory()) && scope == Scope.STANDARD;
+                if (brew) progress.accept(root);
                 Set<Path> retained = brew ? policy.homebrew.retained(ignored) : Set.of();
                 Files.walkFileTree(root, new SimpleFileVisitor<>() {
                     @Override
@@ -85,6 +91,7 @@ public final class Cleaner {
                         if (Thread.currentThread().isInterrupted()) return FileVisitResult.TERMINATE;
                         if (ignored.contains(file) || retained.contains(file) || policy.excludes(file, scope, root))
                             return FileVisitResult.CONTINUE;
+                        progress.accept(file);
                         var match = policy.classify(file, scope, attrs, cutoff);
                         if (match != CleanupPolicy.Match.SKIP) {
                             candidates.putIfAbsent(file, new Candidate(file, root, scope,

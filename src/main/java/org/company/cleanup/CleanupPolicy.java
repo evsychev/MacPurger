@@ -55,9 +55,8 @@ final class CleanupPolicy {
 
     List<Path> roots(Scope scope, Collection<Path> folders) {
         return switch (scope) {
-            case STANDARD -> List.of(appCache, logs, homebrew.directory(), downloads, trash);
+            case STANDARD -> List.of(appCache, logs, homebrew.directory(), downloads);
             case DOWNLOADS -> List.of(downloads);
-            case TRASH -> List.of(trash);
             case CUSTOM -> List.copyOf(folders);
         };
     }
@@ -65,7 +64,6 @@ final class CleanupPolicy {
     Scope scopeForRoot(Scope requested, Path root) {
         if (requested != Scope.STANDARD) return requested;
         if (root.equals(downloads)) return Scope.DOWNLOADS;
-        if (root.equals(trash)) return Scope.TRASH;
         return Scope.STANDARD;
     }
 
@@ -83,7 +81,7 @@ final class CleanupPolicy {
     }
 
     boolean excludes(Path path, Scope scope, Path scanRoot) {
-        if (scope != Scope.TRASH && path.startsWith(trash)) return true;
+        if (path.startsWith(trash)) return true;
         if (protectedDirectories.stream().anyMatch(path::startsWith)) return true;
         if (scope == Scope.CUSTOM) {
             // Enter Caches itself to reach the application's own cache only.
@@ -101,9 +99,6 @@ final class CleanupPolicy {
     Match classify(Path path, Scope scope, BasicFileAttributes attributes, Instant cutoff) {
         if (!attributes.isRegularFile() || attributes.fileKey() == null) return Match.SKIP;
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (scope == Scope.TRASH) {
-            return path.startsWith(trash) && !name.equals(".ds_store") ? Match.PRESELECT : Match.SKIP;
-        }
         if (attributes.lastModifiedTime().toInstant().isAfter(cutoff)) return Match.SKIP;
         if (scope == Scope.DOWNLOADS) {
             return path.startsWith(downloads) && FilenameUtils.isExtension(name, "zip", "dmg", "pkg")

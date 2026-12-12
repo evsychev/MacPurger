@@ -66,7 +66,7 @@ class CleanerTest {
     }
 
     @Test
-    void standardScanCombinesScopesAndKeepsTheirRemovalRules() throws IOException {
+    void standardScanIncludesDownloadsAndSkipsTrash() throws IOException {
         Path log = file("Library/Logs/app.log.1", 45);
         Path installer = file("Downloads/nested/archive.zip", 45);
         Path trashed = file(".Trash/nested/document.txt", 1);
@@ -76,20 +76,34 @@ class CleanerTest {
         file("Downloads/notes.txt", 50);
 
         var files = cleaner.scan(Scope.STANDARD, List.of(), Set.of(ignored), 30).files();
-        assertEquals(3, files.size());
+        assertEquals(2, files.size());
         assertEquals(List.of(log), files.stream().filter(Candidate::preselected).map(Candidate::path).toList());
         assertEquals(List.of(installer), files.stream().filter(f -> f.scope() == Scope.DOWNLOADS).map(Candidate::path).toList());
-        assertEquals(List.of(trashed), files.stream().filter(f -> f.scope() == Scope.TRASH).map(Candidate::path).toList());
+        assertTrue(cleaner.scan(Scope.CUSTOM, List.of(home.resolve(".Trash")), Set.of(), 30).files().isEmpty());
 
         var moves = new ArrayList<Path>();
         var removal = new FileRemoval(new CleanupPolicy(home), moves::add);
         var roots = cleaner.roots(Scope.STANDARD, List.of());
         var result = removal.remove(files, Set.of(ignored), roots, Instant.now().minus(Duration.ofDays(30)));
         assertEquals(Set.of(log, installer), Set.copyOf(moves));
-        assertEquals(Set.of(log, installer, trashed), result.removed());
-        assertFalse(Files.exists(trashed));
+        assertEquals(Set.of(log, installer), result.removed());
+        assertTrue(Files.exists(trashed));
         assertTrue(Files.exists(ignored));
         assertTrue(result.skipped().isEmpty());
+    }
+
+    @Test
+    void scanReportsFilesEvenWhenTheyDoNotMatchCleanupRules() throws IOException {
+        Path eligible = file("project/nested/cache.tmp", 45);
+        Path document = file("project/nested/keep.txt", 45);
+        Path ignored = file("project/ignored/private.tmp", 45);
+        Path root = home.resolve("project");
+        List<Path> progress = new ArrayList<>();
+
+        var scan = cleaner.scan(Scope.CUSTOM, List.of(root), Set.of(ignored.getParent()), 30, progress::add);
+
+        assertEquals(Set.of(eligible, document), Set.copyOf(progress));
+        assertEquals(List.of(eligible), scan.files().stream().map(Candidate::path).toList());
     }
 
     @Test
@@ -258,9 +272,9 @@ class CleanerTest {
 
     @Test
     void cleanupRechecksSelectionAndIdentity() throws IOException {
-        Path path = file(".Trash/item.txt", 0);
-        var roots = cleaner.roots(Scope.TRASH, List.of());
-        var selected = cleaner.scan(Scope.TRASH, List.of(), Set.of(), 30).files();
+        Path path = file("project/item.tmp", 45);
+        var roots = cleaner.roots(Scope.CUSTOM, List.of(home.resolve("project")));
+        var selected = cleaner.scan(Scope.CUSTOM, List.of(home.resolve("project")), Set.of(), 30).files();
         assertTrue(cleaner.remove(selected, Set.of(path), roots, 30).removed().isEmpty());
         assertTrue(cleaner.remove(selected, Set.of(), List.of(), 30).removed().isEmpty());
 
@@ -268,28 +282,29 @@ class CleanerTest {
         assertEquals("changed", cleaner.remove(selected, Set.of(), roots, 30).skipped().get(path));
         assertTrue(Files.exists(path));
 
-        var refreshed = cleaner.scan(Scope.TRASH, List.of(), Set.of(), 30).files();
-        assertEquals(Set.of(path), cleaner.remove(refreshed, Set.of(), roots, 30).removed());
-        assertFalse(Files.exists(path));
+        Files.setLastModifiedTime(path, FileTime.from(Instant.now().minus(Duration.ofDays(45))));
+        var refreshed = cleaner.scan(Scope.CUSTOM, roots, Set.of(), 30).files();
+        var removal = new FileRemoval(new CleanupPolicy(home), moved -> moved.equals(path));
+        assertEquals(Set.of(path), removal.remove(refreshed, Set.of(), roots, Instant.now()).removed());
     }
 
     @Test
     void replacedParentMustNotRedirectCleanup() throws IOException {
-        file(".Trash/nested/keep", 0);
-        var scan = cleaner.scan(Scope.TRASH, List.of(), Set.of(), 30);
-        Files.move(home.resolve(".Trash/nested"), home.resolve("outside"));
-        Files.createSymbolicLink(home.resolve(".Trash/nested"), home.resolve("outside"));
+        file("project/nested/keep.tmp", 45);
+        var scan = cleaner.scan(Scope.CUSTOM, List.of(home.resolve("project")), Set.of(), 30);
+        Files.move(home.resolve("project/nested"), home.resolve("outside"));
+        Files.createSymbolicLink(home.resolve("project/nested"), home.resolve("outside"));
 
-        var result = cleaner.remove(scan.files(), Set.of(), List.of(home.resolve(".Trash")), 30);
+        var result = cleaner.remove(scan.files(), Set.of(), List.of(home.resolve("project")), 30);
 
         assertTrue(result.removed().isEmpty());
-        assertTrue(Files.exists(home.resolve("outside/keep")));
+        assertTrue(Files.exists(home.resolve("outside/keep.tmp")));
     }
 
     @Test
     void replacementWithSameSizeAndTimestampKeepsItsOwnIdentity() throws IOException {
-        Path original = file(".Trash/item.txt", 1);
-        var selected = cleaner.scan(Scope.TRASH, List.of(), Set.of(), 30).files();
+        Path original = file("project/item.tmp", 45);
+        var selected = cleaner.scan(Scope.CUSTOM, List.of(home.resolve("project")), Set.of(), 30).files();
         Path replacement = file("replacement.txt", 1);
         Files.setLastModifiedTime(replacement, selected.getFirst().modified());
         Files.move(replacement, original, StandardCopyOption.REPLACE_EXISTING);

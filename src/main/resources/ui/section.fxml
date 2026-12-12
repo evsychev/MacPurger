@@ -12,6 +12,11 @@
     <ListView fx:id="list" VBox.vgrow="ALWAYS" minHeight="42">
         <placeholder><Label fx:id="placeholder"/></placeholder>
     </ListView>
+    <HBox fx:id="scanProgress" alignment="CENTER_LEFT" spacing="8" styleClass="scan-progress">
+        <ProgressIndicator progress="-1" prefWidth="20" prefHeight="20" maxWidth="20" maxHeight="20"/>
+        <Label text="%scanProgress" minWidth="-Infinity"/>
+        <Label fx:id="currentFile" minWidth="0" wrapText="true" styleClass="muted" HBox.hgrow="ALWAYS"/>
+    </HBox>
     <FlowPane hgap="8" vgap="5" alignment="CENTER_LEFT" styleClass="footer">
         <Label fx:id="ageLabel" text="%days"/>
         <Spinner fx:id="age" prefWidth="95"/>

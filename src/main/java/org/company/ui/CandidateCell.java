@@ -50,7 +50,6 @@ final class CandidateCell extends ListCell<CleanupSection.Row> {
         String location = window.display(file.path().getParent());
         path.setText(switch (file.scope()) {
             case DOWNLOADS -> language.text("downloads") + " · " + location;
-            case TRASH -> language.text("bin") + " · " + language.text("delete") + " · " + location;
             default -> location;
         });
         bytes.setText(language.size(file.bytes()));

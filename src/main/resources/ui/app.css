@@ -14,3 +14,10 @@
 .ikonli-font-icon { -fx-icon-color: -color-fg-default; -fx-icon-size: 16px; }
 .brand .ikonli-font-icon { -fx-icon-color: -color-accent-fg; -fx-icon-size: 22px; }
 .list-cell .ikonli-font-icon { -fx-icon-color: -color-accent-fg; }
+
+.button.empty-trash { -fx-background-color: #b4232c; -fx-text-fill: white; }
+.button.empty-trash:hover { -fx-background-color: #981d25; }
+.button.empty-trash:pressed { -fx-background-color: #801820; }
+
+.scan-progress { -fx-padding: 6 16; }
+.scan-progress:disabled, .scan-progress > *:disabled { -fx-opacity: 1; }
