@@ -7,8 +7,10 @@ import org.company.settings.Settings;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.concurrent.Task;
 import javafx.scene.Node;
@@ -16,7 +18,12 @@ import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
+import javafx.scene.control.cell.CheckBoxTableCell;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
@@ -26,7 +33,9 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -52,12 +61,17 @@ final class CleanupSection {
     private List<Path> pendingAccessCheck = List.of();
     private boolean scanned;
     private int selectedCount;
+    private boolean updatingSelection;
 
     @FXML private Label heading;
     @FXML private Button scan;
     @FXML private Button remove;
     @FXML private Button ignore;
-    @FXML private ListView<Row> list;
+    @FXML private CheckBox selectAll;
+    @FXML private TableView<Row> files;
+    @FXML private TableColumn<Row, Boolean> selectedColumn;
+    @FXML private TableColumn<Row, Cleaner.Candidate> fileColumn;
+    @FXML private TableColumn<Row, Long> sizeColumn;
     @FXML private Label placeholder;
     @FXML private Label ageLabel;
     @FXML private Spinner<Integer> age;
@@ -83,8 +97,7 @@ final class CleanupSection {
         Localization language = window.language();
         heading.setText(language.text(custom ? "custom" : "standard"));
         heading.setGraphic(new FontIcon(custom ? BootstrapIcons.FOLDER_PLUS : BootstrapIcons.FOLDER));
-        list.setItems(rows);
-        list.setCellFactory(ignored -> new CandidateCell(window, language));
+        configureTable(language);
 
         for (Node node : List.of(ageLabel, age)) show(node, !custom);
         show(addFolder, custom);
@@ -104,6 +117,33 @@ final class CleanupSection {
         return view;
     }
 
+    private void configureTable(Localization language) {
+        var sorted = new SortedList<>(rows);
+        sorted.comparatorProperty().bind(files.comparatorProperty());
+        files.setItems(sorted);
+        files.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+
+        selectedColumn.setCellValueFactory(cell -> cell.getValue().checked());
+        selectedColumn.setCellFactory(CheckBoxTableCell.forTableColumn(selectedColumn));
+
+        fileColumn.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue().file()));
+        var collator = Collator.getInstance(language.messages().getLocale());
+        fileColumn.setComparator(Comparator.comparing((Cleaner.Candidate file) -> file.path().getFileName().toString(), collator)
+            .thenComparing(Cleaner.Candidate::path));
+        fileColumn.setCellFactory(ignored -> new CandidateCell(window, language));
+
+        sizeColumn.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue().file().bytes()));
+        sizeColumn.setCellFactory(ignored -> new TableCell<>() {
+            @Override
+            protected void updateItem(Long bytes, boolean empty) {
+                super.updateItem(bytes, empty);
+                setText(empty || bytes == null ? null : language.size(bytes));
+            }
+        });
+        sizeColumn.setSortType(TableColumn.SortType.DESCENDING);
+        files.getSortOrder().setAll(List.of(sizeColumn));
+    }
+
     void reset() {
         rows.clear();
         skipped = Map.of();
@@ -121,6 +161,15 @@ final class CleanupSection {
         scan.setDisable(needsFolder);
         ignore.setDisable(selectedCount == 0);
         remove.setDisable(selectedCount == 0);
+        boolean allSelected = !rows.isEmpty() && selectedCount == rows.size();
+        String checkboxLabel = language.text(allSelected ? "clearSelection" : "selectAll");
+        selectAll.setDisable(rows.isEmpty());
+        selectAll.setIndeterminate(selectedCount > 0 && !allSelected);
+        selectAll.setSelected(allSelected);
+        selectAll.setAccessibleText(checkboxLabel);
+        Tooltip tooltip = selectAll.getTooltip();
+        if (tooltip == null) selectAll.setTooltip(new Tooltip(checkboxLabel));
+        else tooltip.setText(checkboxLabel);
         remove.setText(language.text("trash"));
         manageFolders.setDisable(folders.isEmpty());
         manageFolders.setText(language.text("folders") + " (" + language.count(folders.size()) + ")");
@@ -191,7 +240,7 @@ final class CleanupSection {
                 row.checked().addListener((observable, previous, checked) -> {
                     int delta = checked ? 1 : -1;
                     selectedCount += delta;
-                    updateControls();
+                    if (!updatingSelection) updateControls();
                 });
             }
             rows.setAll(found);
@@ -217,7 +266,7 @@ final class CleanupSection {
 
     void setBusy(boolean busy) {
         controls.setDisable(busy);
-        list.setDisable(busy);
+        files.setDisable(busy);
         footer.setDisable(busy);
     }
 
@@ -237,6 +286,21 @@ final class CleanupSection {
 
     private List<Cleaner.Candidate> selected() {
         return rows.stream().filter(row -> row.checked().get()).map(Row::file).toList();
+    }
+
+    @FXML
+    private void selectAll() {
+        setSelection(selectedCount < rows.size());
+    }
+
+    private void setSelection(boolean checked) {
+        updatingSelection = true;
+        try {
+            for (Row row : rows) row.checked().set(checked);
+        } finally {
+            updatingSelection = false;
+            updateControls();
+        }
     }
 
     @FXML

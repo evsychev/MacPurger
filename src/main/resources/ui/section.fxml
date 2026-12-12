@@ -9,9 +9,17 @@
         <Button fx:id="remove" onAction="#clean"/>
         <Button fx:id="ignore" text="%ignore" onAction="#exclude"/>
     </HBox>
-    <ListView fx:id="list" VBox.vgrow="ALWAYS" minHeight="42">
+    <TableView fx:id="files" VBox.vgrow="ALWAYS" minHeight="66" editable="true" styleClass="candidate-table">
+        <columns>
+            <TableColumn fx:id="selectedColumn" minWidth="46" maxWidth="46" sortable="false" reorderable="false" resizable="false">
+                <graphic><CheckBox fx:id="selectAll" onAction="#selectAll"/></graphic>
+            </TableColumn>
+            <TableColumn fx:id="fileColumn" text="%fileColumn" minWidth="140" reorderable="false" editable="false" styleClass="candidate-file"/>
+            <TableColumn fx:id="sizeColumn" text="%sizeColumn" minWidth="110" prefWidth="125" maxWidth="155"
+                         reorderable="false" editable="false" styleClass="candidate-size"/>
+        </columns>
         <placeholder><Label fx:id="placeholder"/></placeholder>
-    </ListView>
+    </TableView>
     <VBox fx:id="scanProgress" spacing="6" styleClass="scan-progress">
         <HBox alignment="CENTER_LEFT" spacing="8">
             <ProgressIndicator progress="-1" prefWidth="20" prefHeight="20" maxWidth="20" maxHeight="20"/>
