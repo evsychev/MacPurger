@@ -49,6 +49,7 @@ final class CleanupSection {
     private final Cleaner.Scope scope;
     private Map<Path, String> skipped = Map.of();
     private Map<Path, Path> accessFolders = Map.of();
+    private List<Path> pendingAccessCheck = List.of();
     private boolean scanned;
     private int selectedCount;
 
@@ -107,6 +108,7 @@ final class CleanupSection {
         rows.clear();
         skipped = Map.of();
         accessFolders = Map.of();
+        pendingAccessCheck = List.of();
         selectedCount = 0;
         scanned = false;
         updateControls();
@@ -136,11 +138,8 @@ final class CleanupSection {
     }
 
     @FXML
-    void analyze() {
-        analyze(List.of());
-    }
-
-    private void analyze(List<Path> selectedFolders) {
+    private void analyze() {
+        var selectedFolders = pendingAccessCheck;
         Settings snapshot = window.settings();
         int workers = cleaner.scanWorkerCount();
         var paths = new AtomicReferenceArray<Path>(workers);
@@ -201,9 +200,9 @@ final class CleanupSection {
             accessFolders = result.accessFolders();
             scanned = true;
             updateControls();
+            pendingAccessCheck = List.of();
             if (selectedFolders.isEmpty()) {
-                var selected = window.offerFolderAccess(accessFolders.values());
-                if (!selected.isEmpty()) analyze(selected);
+                pendingAccessCheck = window.offerFolderAccess(accessFolders.values());
             } else if (accessFolders.values().stream().anyMatch(folder -> selectedFolders.stream().anyMatch(folder::startsWith))) {
                 window.offerAccessSettings();
             }
@@ -280,7 +279,11 @@ final class CleanupSection {
     @FXML
     private void showFailures() {
         var selected = window.showFailures(skipped, accessFolders);
-        if (!selected.isEmpty()) analyze(selected);
+        if (!selected.isEmpty()) {
+            var pending = new ArrayList<>(pendingAccessCheck);
+            pending.addAll(selected);
+            pendingAccessCheck = List.copyOf(pending);
+        }
     }
 
     Map<Path, LongSummaryStatistics> summaries(List<Path> folders) {

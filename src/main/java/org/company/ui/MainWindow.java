@@ -187,13 +187,14 @@ public final class MainWindow {
         File file = chooser.showDialog(stage);
         if (file == null) return;
         Path folder = file.toPath().toAbsolutePath().normalize();
-        if (!settings.folders().contains(folder)) {
-            var folders = new ArrayList<>(settings.folders());
-            folders.add(folder);
-            if (!save(settings.withFolders(folders))) return;
-        }
-        custom.reset();
-        custom.analyze();
+        addFolder(folder);
+    }
+
+    void addFolder(Path folder) {
+        if (settings.folders().contains(folder)) return;
+        var folders = new ArrayList<>(settings.folders());
+        folders.add(folder);
+        if (save(settings.withFolders(folders))) custom.reset();
     }
 
     void showFolders() {
