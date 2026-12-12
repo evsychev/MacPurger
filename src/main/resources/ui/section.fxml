@@ -2,7 +2,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <VBox xmlns:fx="http://javafx.com/fxml/1" styleClass="section">
-    <HBox spacing="8" alignment="CENTER_LEFT" styleClass="section-head">
+    <HBox fx:id="controls" spacing="8" alignment="CENTER_LEFT" styleClass="section-head">
         <Label fx:id="heading" styleClass="heading"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="scan" text="%scan" styleClass="button,accent" onAction="#analyze"/>
@@ -12,12 +12,16 @@
     <ListView fx:id="list" VBox.vgrow="ALWAYS" minHeight="42">
         <placeholder><Label fx:id="placeholder"/></placeholder>
     </ListView>
-    <HBox fx:id="scanProgress" alignment="CENTER_LEFT" spacing="8" styleClass="scan-progress">
-        <ProgressIndicator progress="-1" prefWidth="20" prefHeight="20" maxWidth="20" maxHeight="20"/>
-        <Label text="%scanProgress" minWidth="-Infinity"/>
-        <Label fx:id="currentFile" minWidth="0" wrapText="true" styleClass="muted" HBox.hgrow="ALWAYS"/>
-    </HBox>
-    <FlowPane hgap="8" vgap="5" alignment="CENTER_LEFT" styleClass="footer">
+    <VBox fx:id="scanProgress" spacing="6" styleClass="scan-progress">
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <ProgressIndicator progress="-1" prefWidth="20" prefHeight="20" maxWidth="20" maxHeight="20"/>
+            <Label text="%scanProgress"/>
+        </HBox>
+        <ScrollPane fx:id="workerScroll" fitToWidth="true" hbarPolicy="NEVER">
+            <content><VBox fx:id="workerRows" spacing="3" styleClass="muted"/></content>
+        </ScrollPane>
+    </VBox>
+    <FlowPane fx:id="footer" hgap="8" vgap="5" alignment="CENTER_LEFT" styleClass="footer">
         <Label fx:id="ageLabel" text="%days"/>
         <Spinner fx:id="age" prefWidth="95"/>
         <Button fx:id="addFolder" text="%add" onAction="#chooseFolder"/>

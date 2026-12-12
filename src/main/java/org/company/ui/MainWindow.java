@@ -20,6 +20,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.layout.BorderPane;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
@@ -302,6 +303,7 @@ public final class MainWindow {
             setBusy(false);
             success.accept(task.getValue());
         });
+        task.setOnCancelled(event -> setBusy(false));
         task.setOnFailed(event -> {
             setBusy(false);
             standard.updateControls();
@@ -313,6 +315,8 @@ public final class MainWindow {
 
     private void setBusy(boolean busy) {
         this.busy = busy;
-        stage.getScene().getRoot().setDisable(busy);
+        ((BorderPane) stage.getScene().getRoot()).getTop().setDisable(busy);
+        standard.setBusy(busy);
+        custom.setBusy(busy);
     }
 }

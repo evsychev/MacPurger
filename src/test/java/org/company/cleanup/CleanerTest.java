@@ -98,12 +98,48 @@ class CleanerTest {
         Path document = file("project/nested/keep.txt", 45);
         Path ignored = file("project/ignored/private.tmp", 45);
         Path root = home.resolve("project");
-        List<Path> progress = new ArrayList<>();
+        var progress = java.util.concurrent.ConcurrentHashMap.<Path>newKeySet();
 
-        var scan = cleaner.scan(Scope.CUSTOM, List.of(root), Set.of(ignored.getParent()), 30, progress::add);
+        var scan = cleaner.scan(Scope.CUSTOM, List.of(root), Set.of(ignored.getParent()), 30, (worker, path) -> {
+            if (path != null && !path.equals(root) && !path.equals(eligible.getParent())) progress.add(path);
+        });
 
         assertEquals(Set.of(eligible, document), Set.copyOf(progress));
         assertEquals(List.of(eligible), scan.files().stream().map(Candidate::path).toList());
+    }
+
+    @Test
+    void parallelWorkersProcessDisjointBatchesIncludingInOneFlatFolder() throws IOException {
+        Path root = home.resolve("project");
+        Set<Path> flatFiles = new java.util.HashSet<>();
+        for (int i = 0; i < 7; i++) flatFiles.add(file("project/file-" + i + ".tmp", 45));
+        Path nested = file("project/site/nested.tmp", 45);
+        var visited = new java.util.concurrent.ConcurrentHashMap<Path, Integer>();
+        var workers = java.util.concurrent.ConcurrentHashMap.<Integer>newKeySet();
+        var barrier = new java.util.concurrent.CountDownLatch(3);
+
+        var scan = new ParallelScan(new CleanupPolicy(home), Scope.CUSTOM, List.of(root, nested.getParent()),
+            Set.of(), Instant.now().minus(Duration.ofDays(30)), (worker, path) -> {
+                if (path == null || !path.toString().endsWith(".tmp")) return;
+                visited.merge(path, 1, Integer::sum);
+                if (flatFiles.contains(path) && workers.add(worker)) {
+                    barrier.countDown();
+                    try {
+                        assertTrue(barrier.await(10, java.util.concurrent.TimeUnit.SECONDS));
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        fail(interrupted);
+                    }
+                }
+            }, 3).run();
+
+        var expected = new java.util.HashSet<>(flatFiles);
+        expected.add(nested);
+        assertEquals(3, workers.size());
+        assertEquals(expected, visited.keySet());
+        assertTrue(visited.values().stream().allMatch(count -> count == 1));
+        assertEquals(expected.size(), scan.files().size());
+        assertTrue(scan.skipped().isEmpty());
     }
 
     @Test

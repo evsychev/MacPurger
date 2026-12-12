@@ -4,6 +4,7 @@ import org.company.cleanup.Cleaner;
 import org.company.i18n.Localization;
 import org.company.settings.Settings;
 
+import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.FXCollections;
@@ -16,19 +17,24 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
+import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.bootstrapicons.BootstrapIcons;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.LongSummaryStatistics;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 final class CleanupSection {
     record Row(Cleaner.Candidate file, BooleanProperty checked) {
@@ -57,7 +63,10 @@ final class CleanupSection {
     @FXML private Button manageFolders;
     @FXML private Label status;
     @FXML private Node scanProgress;
-    @FXML private Label currentFile;
+    @FXML private Node controls;
+    @FXML private Node footer;
+    @FXML private ScrollPane workerScroll;
+    @FXML private VBox workerRows;
     @FXML private Button details;
 
     CleanupSection(MainWindow window, Cleaner cleaner, Cleaner.Scope scope) {
@@ -127,28 +136,46 @@ final class CleanupSection {
     @FXML
     void analyze() {
         Settings snapshot = window.settings();
+        int workers = cleaner.scanWorkerCount();
+        var paths = new AtomicReferenceArray<Path>(workers);
+        var labels = new ArrayList<Label>(workers);
+        for (int index = 0; index < workers; index++) {
+            var label = new Label(workerLine(index, null));
+            label.setWrapText(true);
+            label.setMaxWidth(Double.MAX_VALUE);
+            labels.add(label);
+        }
+        workerRows.getChildren().setAll(labels);
+        workerScroll.setPrefViewportHeight(Math.min(workers * 23.0, 130));
+        var lastRefresh = new AtomicLong(System.nanoTime() - 80_000_000L);
+        Runnable refresh = () -> {
+            if (!scanProgress.isVisible()) return;
+            for (int index = 0; index < workers; index++) {
+                String text = workerLine(index, paths.get(index));
+                Label label = labels.get(index);
+                if (!label.getText().equals(text)) label.setText(text);
+            }
+        };
         var task = new Task<Cleaner.Scan>() {
-            private long lastUpdate = System.nanoTime() - 100_000_000L;
-
             @Override
             protected Cleaner.Scan call() {
-                return cleaner.scan(scope, snapshot.folders(), snapshot.ignored(), snapshot.days(), path -> {
+                return cleaner.scan(scope, snapshot.folders(), snapshot.ignored(), snapshot.days(), (worker, path) -> {
+                    paths.set(worker, path);
+                    long previous = lastRefresh.get();
                     long now = System.nanoTime();
-                    if (now - lastUpdate >= 100_000_000L) {
-                        updateMessage(path.toAbsolutePath().toString());
-                        lastUpdate = now;
+                    if (now - previous >= 80_000_000L && lastRefresh.compareAndSet(previous, now)) {
+                        Platform.runLater(refresh);
                     }
                 });
             }
         };
-        currentFile.textProperty().bind(task.messageProperty());
         show(scanProgress, true);
         task.stateProperty().addListener((observable, previous, state) -> {
             switch (state) {
                 case SUCCEEDED, FAILED, CANCELLED -> {
-                    currentFile.textProperty().unbind();
-                    currentFile.setText("");
+                    refresh.run();
                     show(scanProgress, false);
+                    workerRows.getChildren().clear();
                 }
                 default -> { }
             }
@@ -168,6 +195,18 @@ final class CleanupSection {
             scanned = true;
             updateControls();
         });
+    }
+
+    private String workerLine(int index, Path path) {
+        var language = window.language();
+        return language.text("scanWorker") + " " + language.count(index + 1)
+            + " · " + (path == null ? "—" : path.toAbsolutePath());
+    }
+
+    void setBusy(boolean busy) {
+        controls.setDisable(busy);
+        list.setDisable(busy);
+        footer.setDisable(busy);
     }
 
     void hide(Set<Path> paths) {
