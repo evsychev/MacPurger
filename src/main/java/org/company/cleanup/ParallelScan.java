@@ -45,6 +45,7 @@ final class ParallelScan {
     private final AtomicInteger pending = new AtomicInteger();
     private final Map<Path, Candidate> candidates = new ConcurrentHashMap<>();
     private final Map<Path, String> skipped = new ConcurrentHashMap<>();
+    private final Map<Path, Path> accessFolders = new ConcurrentHashMap<>();
 
     ParallelScan(CleanupPolicy policy, Scope requested, Collection<Path> roots, Set<Path> ignored,
                  Instant cutoff, BiConsumer<Integer, Path> progress, int workers) {
@@ -58,7 +59,7 @@ final class ParallelScan {
     }
 
     Scan run() {
-        if (roots.isEmpty()) return new Scan(List.of(), Map.of());
+        if (roots.isEmpty()) return new Scan(List.of(), Map.of(), Map.of());
         for (Path root : roots) enqueue(worker -> scanRoot(worker, root));
         var pool = Executors.newFixedThreadPool(workers, Thread.ofPlatform().name("macpurger-scan-", 1).factory());
         try {
@@ -85,7 +86,7 @@ final class ParallelScan {
         List<Candidate> sorted = candidates.values().stream()
             .sorted(Comparator.comparingLong(Candidate::bytes).reversed().thenComparing(Candidate::path))
             .toList();
-        return new Scan(sorted, Map.copyOf(skipped));
+        return new Scan(sorted, Map.copyOf(skipped), Map.copyOf(accessFolders));
     }
 
     private void enqueue(IntConsumer job) {
@@ -122,9 +123,9 @@ final class ParallelScan {
             Set<Path> retained = brew ? policy.homebrew.retained(ignored) : Set.of();
             splitDirectory(worker, root, new Partition(root, scope, brew, retained));
         } catch (NoSuchFileException missing) {
-            if (scope == Scope.CUSTOM) skipped.put(root, "access");
+            if (scope == Scope.CUSTOM) skipped.put(root, "changed");
         } catch (IOException | SecurityException inaccessible) {
-            skipped.put(root, "access");
+            skipFailure(root, root, inaccessible);
         }
     }
 
@@ -152,7 +153,8 @@ final class ParallelScan {
                 if (!batch.isEmpty()) enqueueBatch(batch, partition);
             }
         } catch (IOException | DirectoryIteratorException | SecurityException inaccessible) {
-            skipped.put(directory, "access");
+            Throwable cause = inaccessible instanceof DirectoryIteratorException iterator ? iterator.getCause() : inaccessible;
+            skipFailure(directory, directory, cause);
         }
     }
 
@@ -182,7 +184,15 @@ final class ParallelScan {
                     partition.scope() == requested && match == CleanupPolicy.Match.PRESELECT));
             }
         } catch (IOException | SecurityException inaccessible) {
+            skipFailure(path, path.getParent(), inaccessible);
+        }
+    }
+    private void skipFailure(Path path, Path folder, Throwable failure) {
+        if (MacAccess.denied(failure)) {
             skipped.put(path, "access");
+            accessFolders.put(path, folder);
+        } else {
+            skipped.put(path, failure instanceof NoSuchFileException ? "changed" : "error");
         }
     }
 }

@@ -2,6 +2,7 @@ package org.company.ui;
 
 import org.company.cleanup.Cleaner;
 import org.company.cleanup.SystemTrash;
+import org.company.cleanup.MacAccess;
 import org.company.i18n.Localization;
 import org.company.settings.Settings;
 import org.company.settings.SettingsStore;
@@ -29,8 +30,10 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -216,10 +219,59 @@ public final class MainWindow {
             this::display, remaining -> save(settings.withIgnored(Set.copyOf(remaining))));
     }
 
-    void showFailures(Map<Path, String> skipped) {
-        var entries = skipped.entrySet().stream()
-            .map(entry -> display(entry.getKey()) + "   ·   " + language.text(entry.getValue())).toList();
-        new PathDialogs(stage, CSS, language).showEntries("skipped", entries);
+    List<Path> showFailures(Map<Path, String> skipped, Map<Path, Path> accessFolders) {
+        var selected = new PathDialogs(stage, CSS, language).skipped(skipped, accessFolders, this::display);
+        return requestFolderAccess(selected);
+    }
+
+    List<Path> offerFolderAccess(Collection<Path> requested) {
+        var folders = MacAccess.folders(requested);
+        if (folders.isEmpty()) return List.of();
+
+        String title = language.text("requestAccess");
+        var allow = new ButtonType(title, ButtonBar.ButtonData.OK_DONE);
+        var cancel = new ButtonType(language.text("cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        var prompt = new Alert(Alert.AlertType.CONFIRMATION,
+            language.text("folderAccessPrompt") + " (" + language.count(folders.size()) + ")", cancel, allow);
+        style(prompt, title);
+        return prompt.showAndWait().orElse(cancel) == allow ? requestFolderAccess(folders) : List.of();
+    }
+
+    private List<Path> requestFolderAccess(Collection<Path> requested) {
+        var selectedFolders = new ArrayList<Path>();
+        for (Path folder : MacAccess.folders(requested)) {
+            if (selectedFolders.stream().anyMatch(folder::startsWith)) continue;
+            var chooser = new DirectoryChooser();
+            chooser.setTitle(language.text("requestAccess") + " — " + folder);
+            Path initial = folder;
+            while (initial != null && !Files.isDirectory(initial)) initial = initial.getParent();
+            if (initial != null) chooser.setInitialDirectory(initial.toFile());
+            File choice = chooser.showDialog(stage);
+            if (choice == null) break;
+            Path selected = choice.toPath().toAbsolutePath().normalize();
+            if (!folder.startsWith(selected)) {
+                message(Alert.AlertType.WARNING, language.text("requestAccess"),
+                    language.text("folderAccessMismatch") + "\n" + folder);
+                break;
+            }
+            selectedFolders.add(selected);
+        }
+        return selectedFolders;
+    }
+
+    void offerAccessSettings() {
+        var settings = new ButtonType(language.text("trashAccessSettings"), ButtonBar.ButtonData.OTHER);
+        var cancel = new ButtonType(language.text("cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        var prompt = new Alert(Alert.AlertType.INFORMATION, language.text("folderAccessStillDenied"), cancel, settings);
+        style(prompt, language.text("requestAccess"));
+        if (prompt.showAndWait().orElse(cancel) == settings) openAccessSettings();
+    }
+
+    private void openAccessSettings() {
+        work(() -> {
+            MacAccess.openSettings();
+            return null;
+        }, ignored -> {});
     }
 
     @FXML
@@ -248,10 +300,7 @@ public final class MainWindow {
         prompt.getDialogPane().lookupButton(empty).getStyleClass().add("empty-trash");
         var choice = prompt.showAndWait().orElse(cancel);
         if (choice == access) {
-            work(() -> {
-                SystemTrash.openAccessSettings();
-                return null;
-            }, ignored -> {});
+            openAccessSettings();
             return;
         }
         if (choice != empty) return;

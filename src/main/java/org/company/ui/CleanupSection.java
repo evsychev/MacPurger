@@ -48,6 +48,7 @@ final class CleanupSection {
     private final ObservableList<Row> rows = FXCollections.observableArrayList();
     private final Cleaner.Scope scope;
     private Map<Path, String> skipped = Map.of();
+    private Map<Path, Path> accessFolders = Map.of();
     private boolean scanned;
     private int selectedCount;
 
@@ -105,6 +106,7 @@ final class CleanupSection {
     void reset() {
         rows.clear();
         skipped = Map.of();
+        accessFolders = Map.of();
         selectedCount = 0;
         scanned = false;
         updateControls();
@@ -135,6 +137,10 @@ final class CleanupSection {
 
     @FXML
     void analyze() {
+        analyze(List.of());
+    }
+
+    private void analyze(List<Path> selectedFolders) {
         Settings snapshot = window.settings();
         int workers = cleaner.scanWorkerCount();
         var paths = new AtomicReferenceArray<Path>(workers);
@@ -192,8 +198,15 @@ final class CleanupSection {
             rows.setAll(found);
             recount();
             skipped = result.skipped();
+            accessFolders = result.accessFolders();
             scanned = true;
             updateControls();
+            if (selectedFolders.isEmpty()) {
+                var selected = window.offerFolderAccess(accessFolders.values());
+                if (!selected.isEmpty()) analyze(selected);
+            } else if (accessFolders.values().stream().anyMatch(folder -> selectedFolders.stream().anyMatch(folder::startsWith))) {
+                window.offerAccessSettings();
+            }
         });
     }
 
@@ -246,6 +259,7 @@ final class CleanupSection {
         var roots = cleaner.roots(scope, snapshot.folders());
         window.work(() -> cleaner.remove(files, snapshot.ignored(), roots, snapshot.days()), result -> {
             skipped = result.skipped();
+            accessFolders = result.accessFolders();
             window.hide(result.removed());
             String summary = action + " — " + language.count(result.removed().size()) + "\n"
                 + language.text("skipped") + " " + language.count(skipped.size());
@@ -265,7 +279,8 @@ final class CleanupSection {
 
     @FXML
     private void showFailures() {
-        window.showFailures(skipped);
+        var selected = window.showFailures(skipped, accessFolders);
+        if (!selected.isEmpty()) analyze(selected);
     }
 
     Map<Path, LongSummaryStatistics> summaries(List<Path> folders) {

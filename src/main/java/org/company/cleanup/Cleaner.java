@@ -25,8 +25,8 @@ public final class Cleaner {
         }
     }
 
-    public record Scan(List<Candidate> files, Map<Path, String> skipped) {}
-    public record Outcome(Set<Path> removed, Map<Path, String> skipped) {}
+    public record Scan(List<Candidate> files, Map<Path, String> skipped, Map<Path, Path> accessFolders) {}
+    public record Outcome(Set<Path> removed, Map<Path, String> skipped, Map<Path, Path> accessFolders) {}
 
     private final CleanupPolicy policy;
     private final FileRemoval removal;

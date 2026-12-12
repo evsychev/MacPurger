@@ -52,12 +52,6 @@ public final class SystemTrash {
         }
     }
 
-    public static void openAccessSettings() throws IOException, InterruptedException {
-        var process = new ProcessBuilder("/usr/bin/open",
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles").start();
-        if (process.waitFor() != 0) throw new IOException("Could not open macOS Privacy & Security");
-    }
-
     private static OptionalLong totalSize(Iterable<String> entries) {
         long[] bytes = {0};
         var visitor = new SimpleFileVisitor<Path>() {

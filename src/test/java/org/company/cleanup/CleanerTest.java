@@ -143,6 +143,38 @@ class CleanerTest {
     }
 
     @Test
+    void scanRequestsAccessOnlyForDeniedFoldersAndKeepsOtherResults() throws IOException {
+        Path blockedFile = file("project/blocked/nested.tmp", 45);
+        Path blocked = blockedFile.getParent();
+        Path visible = file("project/visible.tmp", 45);
+        Path missing = home.resolve("missing");
+        var permissions = Files.getPosixFilePermissions(blocked);
+        Files.setPosixFilePermissions(blocked, Set.of());
+        try {
+            org.junit.jupiter.api.Assumptions.assumeFalse(Files.isReadable(blocked));
+            var scan = cleaner.scan(Scope.CUSTOM, List.of(visible.getParent(), missing), Set.of(), 30);
+            assertEquals(List.of(visible), scan.files().stream().map(Candidate::path).toList());
+            assertEquals("access", scan.skipped().get(blocked));
+            assertEquals("changed", scan.skipped().get(missing));
+            assertEquals(java.util.Map.of(blocked, blocked), scan.accessFolders());
+        } finally {
+            Files.setPosixFilePermissions(blocked, permissions);
+        }
+        var retried = cleaner.scan(Scope.CUSTOM, List.of(visible.getParent()), Set.of(), 30);
+        assertEquals(2, retried.files().size());
+        assertTrue(retried.accessFolders().isEmpty());
+    }
+
+    @Test
+    void permissionRequestsCombineRepeatedAndNestedFolders() {
+        Path a = home.resolve("projects");
+        Path b = home.resolve("downloads");
+        assertEquals(List.of(b, a), MacAccess.folders(List.of(a.resolve("nested"), a, b, a)));
+        assertTrue(MacAccess.denied(new java.nio.file.FileSystemException("a", null, "Operation not permitted")));
+        assertFalse(MacAccess.denied(new IOException("disk error")));
+    }
+
+    @Test
     void extraReportsRequireDiagnosticDirectoryAndMinimumAge() throws IOException {
         Path spin = file("Library/Logs/DiagnosticReports/app.SPIN", 40);
         Path diag = file("Library/Logs/DiagnosticReports/nested/app.diag", 40);
