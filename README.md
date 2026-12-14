@@ -2,14 +2,16 @@
 
 # MacPurger
 
+[![Latest release](https://img.shields.io/github/v/release/evsychev/MacPurger?label=Release)](https://github.com/evsychev/MacPurger/releases/latest)
+[![DMG downloads](https://img.shields.io/github/downloads/evsychev/MacPurger/latest/MacPurger-1.0.0-arm64.dmg?label=DMG%20downloads&displayAssetName=false)](https://github.com/evsychev/MacPurger/releases)
 ![macOS 15 or later](https://img.shields.io/badge/macOS-15%2B-24292f?logo=apple)
 [![Proprietary license](https://img.shields.io/badge/License-Proprietary-686d76)](LICENSE)
 
 Find old downloads, temporary files, archived logs and exact duplicates on your Mac. Review each file’s location, size and reason for inclusion before deciding what to move to the Trash. Scans run locally.
 
-**Apple silicon · macOS 15+** · [Releases](https://github.com/evsychev/MacPurger/releases) · [EULA](legal/EULA.txt)
+[![Download MacPurger for macOS](https://img.shields.io/badge/Download_MacPurger_for_macOS-147CE5?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/evsychev/MacPurger/releases/download/v1.0.0/MacPurger-1.0.0-arm64.dmg)
 
-The first installer is being prepared. Check Releases for the DMG and its SHA-256 checksum. The source archives on the Tags page contain documentation only.
+**Apple silicon · macOS 15+ · 53 MiB** · [Latest release](https://github.com/evsychev/MacPurger/releases/latest) · [SHA-256 checksums](https://github.com/evsychev/MacPurger/releases/latest/download/SHA256SUMS.txt) · [EULA](legal/EULA.txt)
 
 > [!IMPORTANT]
 > This build uses an ad hoc signature and has not been notarized by Apple. macOS may block it from opening. Keep your security settings enabled.
@@ -21,7 +23,7 @@ The first installer is being prepared. Check Releases for the DMG and its SHA-25
 ## Install
 
 1. Check **Apple menu → About This Mac**. You need an Apple M-series chip and macOS 15 (Sequoia) or later. The download includes the BellSoft Liberica runtime, so you don't need to install Java.
-2. Read the [end-user license agreement](legal/EULA.txt). When available, download the DMG from [Releases](https://github.com/evsychev/MacPurger/releases).
+2. Read the [end-user license agreement](legal/EULA.txt). Download the DMG from [Releases](https://github.com/evsychev/MacPurger/releases/latest).
 3. To verify the download, save **SHA256SUMS.txt**, **EULA.txt** and the **DMG** from the same release in one folder. Open Terminal in that folder and run `shasum -a 256 -c SHA256SUMS.txt`. Both files should report `OK`. If either check fails, stop and download the files again.
 4. Open the disk image, drag **MacPurger** to **Applications**, eject the image and launch the app from Applications.
 
