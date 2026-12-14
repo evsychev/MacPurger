@@ -3,13 +3,13 @@
 # MacPurger
 
 [![Latest release](https://img.shields.io/github/v/release/evsychev/MacPurger?label=Release)](https://github.com/evsychev/MacPurger/releases/latest)
-[![DMG downloads](https://img.shields.io/github/downloads/evsychev/MacPurger/latest/MacPurger-1.0.0-arm64.dmg?label=DMG%20downloads&displayAssetName=false)](https://github.com/evsychev/MacPurger/releases)
+[![DMG downloads](https://img.shields.io/github/downloads/evsychev/MacPurger/latest/MacPurger-1.1.0-arm64.dmg?label=DMG%20downloads&displayAssetName=false)](https://github.com/evsychev/MacPurger/releases)
 ![macOS 15 or later](https://img.shields.io/badge/macOS-15%2B-24292f?logo=apple)
 [![Proprietary license](https://img.shields.io/badge/License-Proprietary-686d76)](LICENSE)
 
 Find old downloads, temporary files, archived logs and exact duplicates on your Mac. Review each file’s location, size and reason for inclusion before deciding what to move to the Trash. Scans run locally.
 
-[![Download MacPurger for macOS](https://img.shields.io/badge/Download_MacPurger_for_macOS-147CE5?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/evsychev/MacPurger/releases/download/v1.0.0/MacPurger-1.0.0-arm64.dmg)
+[![Download MacPurger for macOS](https://img.shields.io/badge/Download_MacPurger_for_macOS-147CE5?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/evsychev/MacPurger/releases/download/v1.1.0/MacPurger-1.1.0-arm64.dmg)
 
 **Apple silicon · macOS 15+ · 53 MiB** · [Latest release](https://github.com/evsychev/MacPurger/releases/latest) · [SHA-256 checksums](https://github.com/evsychev/MacPurger/releases/latest/download/SHA256SUMS.txt) · [EULA](legal/EULA.txt)
 
