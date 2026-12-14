@@ -1,0 +1,34 @@
+MacPurger Proprietary License
+Copyright (c) 2026 MacPurger copyright holders. All rights reserved.
+
+Scope
+
+This notice covers the original MacPurger source code, build scripts, user
+interface, artwork, translations and documentation distributed with it.
+The copyright holders retain ownership of their respective contributions.
+
+Source and project assets
+
+Access to the repository grants no license to build, use, modify, reproduce,
+publish, sublicense, sell or distribute these materials or derivative works.
+These activities require prior written authorization from the relevant
+rights holders, except as permitted by applicable law, an existing license
+or the terms of the hosting service. In particular, this notice does not
+restrict viewing or forking that GitHub permits on its platform.
+
+Application users
+
+Authorized copies of the compiled application are licensed separately.
+See legal/EULA.txt for direct distribution and the applicable App Store
+license for copies obtained through the Mac App Store. An application
+license grants no right to reuse the source code or assets independently.
+
+Earlier versions and third-party materials
+
+This notice applies to versions that include it. It does not withdraw or
+narrow rights previously granted, including rights under the MIT License
+for earlier copies. Third-party components retain their own licenses.
+See legal/THIRD-PARTY-NOTICES.txt and the accompanying license files.
+
+No trademark rights are granted. Mandatory rights under applicable law
+are unaffected.

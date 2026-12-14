@@ -1,0 +1,61 @@
+MacPurger End-User License Agreement
+Direct distribution · Version 1.0 · 13 December 2026
+
+1. Which terms apply
+
+This agreement covers the compiled MacPurger application obtained directly
+from its rights holder or an authorized distributor. The licensor is the
+rights holder identified in your order, license confirmation or distribution
+materials. Review these terms before installing or using the application.
+If you do not accept them, do not install or use it. Contact the seller
+about any refund rights.
+
+For copies obtained from the Mac App Store, the license shown for the app
+in the store, or Apple's standard Licensed Application End User License
+Agreement if no custom license is provided, governs instead of these direct
+distribution terms.
+
+2. Permitted use
+
+The licensor grants you a limited, non-exclusive license to install and run
+the application on Macs you own or control for personal use or your
+organization's internal work. You may make a backup for recovery. Any
+device, user or duration limits agreed in your order apply. A separate
+written agreement with the licensor takes precedence in case of conflict.
+This license does not promise future updates or ongoing support.
+
+3. Ownership and restrictions
+
+The rights holders retain ownership. You may not redistribute, sell, rent,
+sublicense, publish, modify or create derivative works of the application,
+extract assets for separate use, or reverse engineer, decompile or
+disassemble the application without prior written permission. These
+restrictions do not apply where applicable law or a third-party license
+permits the activity. You must retain copyright and license notices.
+
+Third-party software is licensed under its own terms. Those terms control
+for the respective components, including any rights to obtain source code,
+modify, replace or redistribute them. See THIRD-PARTY-NOTICES.txt.
+
+4. File management and responsibility
+
+MacPurger can move files to the Trash and empty the Trash. Review each
+selection and maintain backups. Emptying the Trash can permanently delete
+files, including those placed there by other applications.
+
+5. Warranty and liability
+
+To the extent permitted by law, the application is supplied as is, without
+warranties of merchantability, fitness for a particular purpose or
+non-infringement. To that same extent, the licensor excludes liability
+for indirect or consequential loss, including lost profits or lost data.
+Nothing here excludes liability that cannot lawfully be excluded or limits
+mandatory consumer remedies.
+
+6. End of use
+
+You may end this agreement by removing the application and its backups.
+The licensor may terminate it for a material breach that remains uncured
+after notice and a reasonable opportunity to correct it. On termination,
+stop using the application and delete your copies, subject to mandatory
+retention requirements and your rights in third-party software.

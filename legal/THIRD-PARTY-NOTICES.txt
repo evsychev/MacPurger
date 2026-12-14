@@ -1,0 +1,48 @@
+MacPurger third-party notices
+
+MacPurger's proprietary terms apply only to its original materials. Each
+component below is governed by its own license. Paths below are relative
+to this file unless they begin with Contents/. No upstream project
+endorses MacPurger by virtue of its inclusion.
+
+BellSoft Liberica JDK 25
+The application contains a custom runtime assembled from Liberica JDK.
+The exact Java version and module list are in the app at
+Contents/runtime/Contents/Home/release. OpenJDK is licensed under GPL
+version 2 with the Classpath Exception where specified. The runtime
+includes additional components with separate terms. See the license,
+exceptions and notices in Contents/runtime/Contents/Home/legal/.
+Upstream project and builds: https://bell-sw.com/pages/downloads/
+
+OpenJFX 25+29 (base, graphics, controls and FXML)
+GPL version 2 with the Classpath Exception where specified. See
+third-party/JavaFX/ for the license, exceptions and graphics notices.
+This software is based in part on the work of the Independent JPEG Group.
+Upstream source: https://github.com/openjdk/jfx/tree/25%2B29
+
+AtlantaFX Base 2.1.0
+MIT License. See third-party/AtlantaFX.txt.
+https://github.com/mkpaz/atlantafx/tree/v2.1.0
+
+Ikonli 12.4.0 (Core, JavaFX and Bootstrap Icons pack)
+Apache License 2.0. See third-party/Apache-2.0.txt.
+https://github.com/kordamp/ikonli
+The Bootstrap Icons font 1.4.1 is covered by the MIT License.
+See third-party/Bootstrap-Icons.txt.
+https://github.com/twbs/icons/tree/v1.4.1
+
+Apache Commons IO 2.21.0 and Apache Commons Lang 3.20.0
+Apache License 2.0. See third-party/Apache-2.0.txt,
+third-party/Commons-IO-NOTICE.txt and third-party/Commons-Lang-NOTICE.txt.
+https://commons.apache.org/proper/commons-io/
+https://commons.apache.org/proper/commons-lang/
+
+SLF4J API 2.0.17
+MIT License. See third-party/SLF4J.txt.
+https://www.slf4j.org/
+
+Logback Classic and Core 1.5.32
+Distributed here under the Eclipse Public License 2.0. Logback also
+offers an LGPL 2.1 option. See third-party/Logback.txt and
+third-party/EPL-2.0.txt. The source code is available under the EPL 2.0
+at https://github.com/qos-ch/logback/tree/v_1.5.32.
