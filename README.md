@@ -3,13 +3,13 @@
 # MacPurger
 
 [![Latest release](https://img.shields.io/github/v/release/evsychev/MacPurger?label=Release)](https://github.com/evsychev/MacPurger/releases/latest)
-[![DMG downloads](https://img.shields.io/github/downloads/evsychev/MacPurger/latest/MacPurger-1.1.0-arm64.dmg?label=DMG%20downloads&displayAssetName=false)](https://github.com/evsychev/MacPurger/releases)
+[![DMG downloads](https://img.shields.io/github/downloads/evsychev/MacPurger/latest/MacPurger-1.2.0-arm64.dmg?label=DMG%20downloads&displayAssetName=false)](https://github.com/evsychev/MacPurger/releases)
 ![macOS 15 or later](https://img.shields.io/badge/macOS-15%2B-24292f?logo=apple)
 [![Proprietary license](https://img.shields.io/badge/License-Proprietary-686d76)](LICENSE)
 
 Find old downloads, temporary files, archived logs and exact duplicates on your Mac. Review each file’s location, size and reason for inclusion before deciding what to move to the Trash. Scans run locally.
 
-[![Download MacPurger for macOS](https://img.shields.io/badge/Download_MacPurger_for_macOS-147CE5?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/evsychev/MacPurger/releases/download/v1.1.0/MacPurger-1.1.0-arm64.dmg)
+[![Download MacPurger for macOS](https://img.shields.io/badge/Download_MacPurger_for_macOS-147CE5?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/evsychev/MacPurger/releases/download/v1.2.0/MacPurger-1.2.0-arm64.dmg)
 
 **Apple silicon · macOS 15+ · 53 MiB** · [Latest release](https://github.com/evsychev/MacPurger/releases/latest) · [SHA-256 checksums](https://github.com/evsychev/MacPurger/releases/latest/download/SHA256SUMS.txt) · [EULA](legal/EULA.txt)
 
@@ -34,6 +34,8 @@ Find old downloads, temporary files, archived logs and exact duplicates on your 
 
 - **Default Folders** checks Downloads, logs, selected caches, temporary files, and user launch agents. Set **Minimum age (days)** and click **Analyze**.
 - **Custom Folders** scans locations you choose. Click **Add Folder**, select a folder, then click **Analyze**. To stop scanning a location, open **Folders** and choose **Remove Folder from List**. The folder stays on disk.
+
+Both panels use the same rules, exclusions and minimum age. Only the starting folders differ. If you select your home folder, for example, MacPurger applies the Downloads rules inside `~/Downloads` just as it does in **Default Folders**. Duplicate detection compares files within the current scan, so changing the set of folders can change which copies appear.
 
 Each panel starts a scan only when you click **Analyze**. The progress area shows the current path for each worker. MacPurger uses the permissions of your macOS account and scans accessible subfolders recursively. Overlapping scan roots produce one result per path.
 
@@ -83,11 +85,11 @@ The default age threshold is **30 days** since the last modification. You can se
 | Diagnostic reports | Files ending in `.ips`, `.crash`, `.spin`, `.diag`, `.dpsub`, or `.its` under `~/Library/Logs/DiagnosticReports`. |
 | Caches | MacPurger’s own files in `~/Library/Caches/com.macpurger.cleaner`, Firefox thumbnail PNGs with a 32-character hexadecimal name, and eligible Homebrew downloads. |
 | User temporary directory | Files ending in `.tmp` or `.temp` in the current user’s macOS temporary directory. |
-| Custom folders | Files ending in `.tmp` or `.part` and rotated logs. Special rules apply to MacPurger’s cache and diagnostic reports. Add Downloads explicitly to include it in a custom scan of a parent folder. |
+| Other eligible folders | Files ending in `.tmp` or `.part` and rotated logs. |
 
-Downloads, Homebrew files, dated log archives, Firefox thumbnails, user temporary files, and reports ending in `.spin`, `.diag`, `.dpsub`, or `.its` start unchecked in **Default Folders**.
+Downloads, Homebrew files, dated log archives, Firefox thumbnails, user temporary files, and reports ending in `.spin`, `.diag`, `.dpsub`, or `.its` start unchecked in both panels.
 
-### Additional checks in Default Folders
+### Additional checks in both panels
 
 These checks run independently of the age threshold. Their results start unchecked.
 
@@ -95,7 +97,7 @@ These checks run independently of the age threshold. Their results start uncheck
 |---|---|
 | **Exact duplicate** | Compares nonempty files of equal size using SHA-256. Hard links count as one file. MacPurger keeps one copy out of the cleanup list and checks both files again before moving a duplicate. |
 | **Broken symbolic link** | Checks whether the target is missing. Only the link itself goes to the Trash. This operation uses the system `trash` command and requires macOS 15 or later. |
-| **Launch agent with a missing executable** | Checks user `.plist` files in `~/Library/LaunchAgents` for an absolute path to a missing program. MacPurger checks the target again before moving the file. |
+| **Launch agent with a missing executable** | When the scan includes `~/Library/LaunchAgents`, MacPurger checks its `.plist` files for an absolute path to a missing program. It checks the target again before moving the file. |
 
 Matching names, sizes, or modification dates alone do not establish that two files are duplicates. Free pages inside a SQLite database are not a reason to remove the database.
 
